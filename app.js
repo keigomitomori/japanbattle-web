@@ -239,7 +239,7 @@ function frame(now) {
 
 /* ---------- 操作 ---------- */
 $('play').onclick = () => running && sim.winner < 0 ? pause() : start();
-$('again').onclick = () => { reset(); };
+$('again').onclick = () => { if (playing()) newSeed(); reset(); };      // 遊ぶモードは毎回ちがう対戦にする(同じ番号だと士気の動きまで同じになる)。自動モードは同じ番号で見直せる
 $('skip').onclick = () => { audio(); clearFx(); started = true; running = false; fast = true; if (snd) snd.music(null); buttons(); };
 $('speed').insertAdjacentHTML('beforeend', [1, 3, 10, 50].map(v => `<label><input type="radio" name="sp" value="${v}" ${v === S.speed ? 'checked' : ''}><span>${v}倍</span></label>`).join(''));
 $('speed').onchange = e => { S.speed = +e.target.value; save(); };
