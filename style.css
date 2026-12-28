@@ -89,13 +89,23 @@ h2.red{color:#ff7a7a;font-weight:700}
 #outs li{display:grid;grid-template-columns:48px 16px 100px 1fr;gap:9px;align-items:center;padding:4px 0;font:15px/1.3 var(--disp)}
 #outs li small{font:13px/1.3 "Hiragino Sans","Yu Gothic UI",sans-serif;color:var(--sub)}
 #outs li.none{display:block;font:14px/1.6 inherit;color:var(--sub);font-family:inherit}
-#presets{display:flex;flex-wrap:wrap;gap:8px;padding:4px 2px 8px}
-#presets button[aria-pressed=true]{background:#fff;color:#07121d;font-weight:700}
-.ru{display:grid;grid-template-columns:52px 1fr;gap:2px 14px;padding:11px 2px;border-top:1px solid var(--line);align-items:center}
-.ru>label{font-weight:700;font-size:16px;cursor:pointer}
-.ru p{grid-column:2;margin:0;color:var(--sub);font-size:13px}
-.ru .sl{grid-column:2;display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;font-size:13px;color:var(--sub);min-height:30px}
-.ru .sl input{width:100%}
+/* ルール: 上に「遊び方」を選ぶ大きなボタン、下に細かいルール。使っているルールは色の面、使っていないルールは線だけにする */
+#presets{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:4px 0}
+#presets button{display:grid;align-content:start;white-space:normal;text-align:left;padding:6px 12px 9px;border-width:2px}
+#presets button:first-child{grid-column:1/-1;grid-template-columns:auto 1fr;gap:0 18px;align-items:center}
+#presets b{font:400 20px/1.7 var(--big)}#presets span{font-size:13px;line-height:1.8;color:#c8d4dd}
+#presets button[aria-pressed=true]{border-color:var(--gold);background:#2b2a12}#presets [aria-pressed=true] b{color:var(--gold)}
+/* 長いふりがなで漢字の間があかないように、ふりがなを細くして中央にそろえる。「自動で見る」のほうは大人向けなので、ほかと同じくふりがななし */
+#rl ruby{ruby-align:center}#rl rt{font-size:.45em;letter-spacing:-.04em}#presets b rt{font-size:.4em}body:not(.play) #rl rt{display:none}#rl i{display:inline-block;font-style:normal}
+#rules{display:contents}#rgrid{display:grid;gap:8px}
+.ru,#cfg{padding:8px 14px 10px;border-radius:6px;background:#0d2437}
+.ru{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto 1fr auto;gap:2px 12px;align-items:center}
+.ru.off{background:none;box-shadow:inset 0 0 0 1px var(--line)}
+.ru>.sw{grid-area:1/2}.ru>label{grid-area:1/1;font:18px/1.8 var(--disp);cursor:pointer}.ru.off>label{color:var(--sub)}
+.ru p{grid-column:1/-1;align-self:start;margin:0;color:#c8d4dd;font-size:14px;line-height:1.85}
+.ru .sl{grid-column:1/-1;display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:end;font-size:14px;color:var(--sub)}
+.ru .sl output{grid-area:1/2;font:17px/1.6 var(--disp);color:#fff}
+.ru .sl input{grid-column:1/-1;width:100%;height:28px;margin:0}
 .ru.off .sl{opacity:.35}
 .sw{appearance:none;width:52px!important;height:28px!important;border-radius:14px;background:#2a3c4b;position:relative;cursor:pointer;transition:background .15s}
 .sw::before{content:"OFF";position:absolute;right:6px;top:0;font:10px/28px var(--disp);color:#c8d4dd}
@@ -239,3 +249,32 @@ rt{font-size:.5em;font-weight:400;letter-spacing:0}.noruby rt{display:none}
 /* 全画面: iPad では左上に「×」が出るので、画面いっぱいに開いたタブをその右から並べる */
 #zoom .fs{font-size:14px;padding:0 12px}
 @media(pointer:coarse){#zoom .fs{font-size:16px}html:fullscreen .sheet #tabs{padding-left:96px}}
+/* ルールのスライダー: 指で動かせるよう、さわれる高さを44pxにして、つまみを大きくする */
+@media(pointer:coarse){
+  .ru .sl input{-webkit-appearance:none;appearance:none;height:44px;background:none;touch-action:pan-y}
+  .ru .sl input::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--gold) var(--v),#36536b var(--v))}
+  .ru .sl input::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-11px;border-radius:50%;background:#fff;box-shadow:0 1px 5px #000a}
+}
+/* タブレットのルール画面: 画面の高さを使いきって1画面に並べる */
+@media(min-width:700px) and (max-aspect-ratio:1/1),(min-width:821px) and (min-aspect-ratio:1/1) and (pointer:coarse){
+  .sheet #rl{display:grid;grid-template-rows:auto auto 1fr;gap:10px;min-height:100%}.sheet #rl>h2{margin:4px 0 0;font:20px/1.4 var(--disp);color:#fff}
+  .sheet #presets{grid-template-columns:repeat(6,1fr);gap:10px;padding:0}.sheet #panel>#rule{padding-top:18px}.sheet #cfg h2{margin:0;font:18px/1.7 var(--disp);color:#fff}.sheet #presets button{grid-template-columns:1fr;align-content:start;align-items:start;gap:0;grid-column:span 2;padding:5px 16px 9px}.sheet #presets button:nth-child(n+4){grid-column:span 3}
+  .sheet #presets b{font-size:25px}.sheet #presets span{font-size:15px}
+  .sheet #rgrid{grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:10px}.sheet .ru,.sheet #cfg{padding:7px 18px}.sheet .ru>label{font-size:21px;line-height:1.7}.sheet .ru p{font-size:16px;line-height:1.75}
+}
+@media(min-width:821px) and (min-aspect-ratio:1/1) and (pointer:coarse){
+  .sheet #presets{grid-template-columns:repeat(5,1fr)}.sheet #presets button,.sheet #presets button:nth-child(n+4){grid-column:auto;padding:4px 12px 8px}.sheet #presets b{font-size:21px}.sheet #presets span{font-size:14px;line-height:1.7}
+  .sheet #rgrid{grid-template-columns:repeat(4,1fr)}.sheet.play #rgrid{grid-template-columns:repeat(3,1fr)}.sheet .ru,.sheet #cfg{padding:6px 14px}.sheet .ru>label{font-size:18px}.sheet .ru p{font-size:15px;line-height:1.75}
+}
+body.sheet:not(.play) #rl :is(#presets span,.ru p){line-height:1.55}body.sheet:not(.play) #rl :is(#presets b,.ru>label){line-height:1.5}
+/* 小さめのタブレット: 文字と余白を少し詰めて、1画面に収める */
+@media(min-width:700px) and (max-aspect-ratio:1/1) and (max-width:760px),(min-width:700px) and (max-aspect-ratio:1/1) and (max-height:1000px){
+  .sheet #rl,.sheet #rgrid,.sheet #presets{gap:7px}.sheet #presets button{padding:3px 12px 6px}.sheet #presets b{font-size:21px;line-height:1.6}.sheet #presets span{font-size:14px;line-height:1.65}
+  .sheet .ru,.sheet #cfg{padding:4px 14px}.sheet .ru>label{font-size:18px;line-height:1.7}.sheet .ru p{font-size:14px;line-height:1.65}.sheet #rl>h2{font-size:17px;margin:0}
+  .sheet #rgrid{grid-auto-rows:auto}.sheet #cfg h2{margin:2px 0}.sheet #cfg .row{margin:2px 0}.sheet #cfg .note{line-height:1.4;margin:2px 0}
+}
+@media(min-width:821px) and (min-aspect-ratio:1/1) and (max-height:720px) and (pointer:coarse){
+  .sheet #rl,.sheet #rgrid,.sheet #presets{gap:7px}.sheet #presets button,.sheet #presets button:nth-child(n+4){padding:2px 10px 5px}.sheet #presets b{font-size:18px;line-height:1.6}.sheet #presets span{font-size:13px;line-height:1.6}
+  .sheet .ru,.sheet #cfg{padding:3px 12px}.sheet .ru>label{font-size:17px;line-height:1.7}.sheet .ru p{font-size:14px;line-height:1.6}.sheet #rl>h2{font-size:16px;margin:0}
+  .sheet #panel>#rule{padding-top:12px}.sheet #rgrid{grid-auto-rows:auto}.sheet #cfg h2{font-size:16px;line-height:1.5}.sheet #cfg .row{margin:2px 0}.sheet #cfg .note{line-height:1.35;margin:2px 0}
+}

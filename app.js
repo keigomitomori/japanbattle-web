@@ -5,21 +5,21 @@ const clone = o => JSON.parse(JSON.stringify(o)), clamp = (v, a, b) => Math.max(
 
 /* ---------- ルールの説明 ---------- */
 const RULES = [
-  ['size', '領土が多いほど強い', '市区町村の数が多い側が勝ちやすくなります。', '差のつきやすさ'],
-  ['morale', '士気の波', '勢いが時間とともに上下し、強さが変わります。', '波の大きさ'],
-  ['surround', '囲まれると取られやすい', '相手に多く囲まれた市区町村ほど奪われやすくなります。OFFにすると飛び地が増えます。', '囲みの効き目'],
-  ['sea', '海の航路', '橋や航路で海の向こうも攻められます。OFFにすると海は越えられず、攻め先がなくなった時点の領土数で決着します。'],
-  ['comeback', '劣勢の底力', 'スタート時より領土が減るほど強くなり、逆転が起きやすくなります。', '底力の強さ'],
-  ['capital', '県庁所在地を取られたら即脱落', '県庁のある市区を奪われると、残りの領土もすべて相手のものになります。'],
-  ['revolt', '反乱と復活', '奪われた土地が元の県に戻ることがあります。脱落した県の復活は1回まで。残り4つからは起きません。', '起きやすさ'],
+  ['size', '{領土|りょうど}が/{多|おお}いほど/{強|つよ}い', '{市区町村|しくちょうそん}が/{多|おお}い{県|けん}ほど、/{勝|か}ちやすくなる。', '{差|さ}のつきやすさ'],
+  ['morale', '{士気|しき}の{波|なみ}', '{時間|じかん}がたつと、/{強|つよ}くなったり/{弱|よわ}くなったりする。', '{波|なみ}の{大|おお}きさ'],
+  ['surround', '{囲|かこ}まれると/{取|と}られやすい', 'まわりを/{相手|あいて}に/{囲|かこ}まれた/{市区町村|しくちょうそん}は/{取|と}られやすい。/OFFだと/{飛|と}び{地|ち}がふえる。', '{囲|かこ}みの{効|き}き{目|め}'],
+  ['sea', '{海|うみ}の{航路|こうろ}', '{橋|はし}や{船|ふね}で/{海|うみ}の{向|む}こうも/{攻|せ}められる。/OFFだと/{海|うみ}をこえられず、/{攻|せ}める{先|さき}が/なくなったら/{領土|りょうど}の{数|かず}で/{決|き}まる。'],
+  ['comeback', '{劣勢|れっせい}の{底力|そこぢから}', 'はじめより/{領土|りょうど}がへるほど/{強|つよ}くなり、/{逆転|ぎゃくてん}しやすくなる。', '{底力|そこぢから}の{強|つよ}さ'],
+  ['capital', '{県庁|けんちょう}を/{取|と}られたら/{脱落|だつらく}', '{県庁|けんちょう}のある/{市|し}や{区|く}を/{取|と}られると、/{残|のこ}りの{領土|りょうど}も/ぜんぶ/{相手|あいて}のものになる。'],
+  ['revolt', '{反乱|はんらん}と{復活|ふっかつ}', '{取|と}られた/{土地|とち}が/{元|もと}の{県|けん}に/{戻|もど}ることがある。/{県|けん}の{復活|ふっかつ}は/1{回|かい}まで。/{残|のこ}り4つからは/{起|お}きない。', '{起|お}きやすさ'],
 ];
 const R = (o = {}) => { const r = clone(DEFAULT_RULES); for (const k in o) Object.assign(r[k], o[k]); return r; };
 const PRESETS = [
-  ['標準', R()],
-  ['大荒れ', R({ size: { v: .15 }, morale: { v: .8 }, comeback: { on: true, v: .6 }, revolt: { on: true, v: .5 } })],
-  ['県庁を落とせ', R({ capital: { on: true } })],
-  ['強い県がより強く', R({ size: { v: .7 }, morale: { v: .2 } })],
-  ['運だけ', R({ size: { on: false }, morale: { on: false }, surround: { on: false } })],
+  ['{標準|ひょうじゅん}', R(), 'いつものルール。/はじめてならこれ。'],
+  ['{大荒|おおあ}れ', R({ size: { v: .15 }, morale: { v: .8 }, comeback: { on: true, v: .6 }, revolt: { on: true, v: .5 } }), '{逆転|ぎゃくてん}や{反乱|はんらん}が/つぎつぎに{起|お}きる。'],
+  ['{県庁|けんちょう}を{落|お}とせ', R({ capital: { on: true } }), '{県庁|けんちょう}を{取|と}れば、/{相手|あいて}の{領土|りょうど}が/ぜんぶ{手|て}に{入|はい}る。'],
+  ['{強|つよ}い{県|けん}がより{強|つよ}く', R({ size: { v: .7 }, morale: { v: .2 } }), '{大|おお}きい{県|けん}ほど{有利|ゆうり}。/{逆転|ぎゃくてん}はむずかしい。'],
+  ['{運|うん}だけ', R({ size: { on: false }, morale: { on: false }, surround: { on: false } }), '{強|つよ}さの{差|さ}なし。/どの{県|けん}にも/チャンスがある。'],
 ];
 
 /* ---------- 保存(この端末だけ) ---------- */
@@ -261,13 +261,15 @@ $('sclose').onclick = () => { tab('war'); $('t-war').focus({ preventScroll: true
 TABS.forEach(t => { $('t-' + t).onclick = () => tab(t); $('t-' + t).onkeydown = e => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d) { const T = shown(), n = T[(T.indexOf(t) + d + T.length) % T.length]; tab(n); $('t-' + n).focus(); } }; });
 addEventListener('keydown', e => { if (e.code === 'Space' && !quiz && !menuOpen && !/INPUT|SELECT|BUTTON|A/.test(e.target.tagName)) { e.preventDefault(); $('play').click(); } });
 
+// 文の「/」は改行してよい切れ目。言葉の途中で折れないように、切れ目ごとに1かたまりにする
+const ph = s => s.split('/').map(x => `<i>${rb(x)}</i>`).join('');
 function drawRules() {
-  $('presets').innerHTML = PRESETS.map((p, i) => `<button data-i="${i}" aria-pressed="${JSON.stringify(p[1]) === JSON.stringify(S.rules)}">${p[0]}</button>`).join('');
-  $('rules').innerHTML = RULES.map(([k, t, d, s]) => { const r = S.rules[k]; return `<div class="ru ${r.on ? '' : 'off'}"><input type="checkbox" role="switch" class="sw" id="r-${k}" ${r.on ? 'checked' : ''}><label for="r-${k}">${t}</label><p>${d}</p>${s ? `<div class="sl"><label for="v-${k}">${s}</label><input type="range" id="v-${k}" min="0" max="100" value="${Math.round(r.v * 100)}" ${r.on ? '' : 'disabled'}><output>${Math.round(r.v * 100)}</output></div>` : ''}</div>`; }).join('');
+  $('presets').innerHTML = PRESETS.map((p, i) => `<button data-i="${i}" aria-pressed="${JSON.stringify(p[1]) === JSON.stringify(S.rules)}"><b>${rb(p[0])}</b><span>${ph(p[2])}</span></button>`).join('');
+  $('rules').innerHTML = RULES.map(([k, t, d, s]) => { const r = S.rules[k]; return `<div class="ru ${r.on ? '' : 'off'}"><input type="checkbox" role="switch" class="sw" id="r-${k}" ${r.on ? 'checked' : ''}><label for="r-${k}">${ph(t)}</label><p>${ph(d)}</p>${s ? `<div class="sl"><label for="v-${k}">${rb(s)}</label><input type="range" id="v-${k}" min="0" max="100" value="${Math.round(r.v * 100)}" style="--v:${Math.round(r.v * 100)}%" ${r.on ? '' : 'disabled'}><output>${Math.round(r.v * 100)}</output></div>` : ''}</div>`; }).join('');
 }
 function applyRules() { sim.setRules(liveRules()); borderDirty = true; dirty = true; save(); $('presets').querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', JSON.stringify(PRESETS[i][1]) === JSON.stringify(S.rules))); }
 $('presets').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.rules = clone(PRESETS[b.dataset.i][1]); drawRules(); applyRules(); $('presets').children[b.dataset.i].focus(); };
-$('rules').oninput = e => { const k = e.target.id.slice(2), row = e.target.closest('.ru'); if (e.target.type === 'range') { S.rules[k].v = +e.target.value / 100; row.querySelector('output').textContent = e.target.value; } else { S.rules[k].on = e.target.checked; row.classList.toggle('off', !e.target.checked); const s = row.querySelector('[type=range]'); if (s) s.disabled = !e.target.checked; } applyRules(); };
+$('rules').oninput = e => { const k = e.target.id.slice(2), row = e.target.closest('.ru'); if (e.target.type === 'range') { S.rules[k].v = +e.target.value / 100; e.target.style.setProperty('--v', e.target.value + '%'); row.querySelector('output').textContent = e.target.value; } else { S.rules[k].on = e.target.checked; row.classList.toggle('off', !e.target.checked); const s = row.querySelector('[type=range]'); if (s) s.disabled = !e.target.checked; } applyRules(); };
 $('unit').value = S.unit; $('unit').onchange = e => { S.unit = e.target.value; save(); stopSurvey(); $('oddsout').innerHTML = ''; reset(); };
 $('seed').onchange = e => { const v = parseInt(e.target.value.normalize('NFKC'), 10); e.target.value = v > 0 ? v : 1; reset(); };
 $('reseed').onclick = () => { newSeed(); reset(); };
