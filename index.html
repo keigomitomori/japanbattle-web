@@ -33,8 +33,8 @@
     <button id="again">最初から</button>
     <button id="skip">結果まで進める</button>
     <button id="mode">遊び方を選ぶ</button>
-    <fieldset id="speed"><legend>速さ</legend></fieldset>
-    <fieldset id="sound"><legend>音</legend>
+    <fieldset id="speed" aria-label="速さ"><span class="lg">速さ</span></fieldset>
+    <fieldset id="sound" aria-label="音"><span class="lg">音</span>
       <label><input type="checkbox" id="bgm" checked>BGM</label>
       <label><input type="checkbox" id="se" checked>効果音</label>
       <input type="range" id="vol" min="0" max="100" value="60" aria-label="音量">
@@ -46,7 +46,7 @@
     <div id="morale"><span id="mlabel"></span><span class="bar" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><b id="mword"></b></div>
     <span id="pinch"></span>
     <button id="ask" class="main"></button>
-    <fieldset id="lv"></fieldset>
+    <fieldset id="lv" aria-label="難しさ"></fieldset>
   </div>
   <div id="tabs" role="tablist">
     <button role="tab" id="t-war" aria-controls="war" aria-selected="true">戦況</button>

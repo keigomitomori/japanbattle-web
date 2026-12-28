@@ -143,7 +143,7 @@ function draw(now) {
 let rows = [], RH = 26, RN = 10; const full = t => playing() ? Z.ruby(Z.pref(t)) : esc(sim.teams[t].name);
 const favTeam = () => playing() ? S.me : sim ? sim.teams.findIndex(t => t.name === S.fav) : -1;
 function buildRank() {
-  const h = innerHeight; RH = Math.max(playing() && mark ? 26 : 0, h < 720 ? 20 : h < 860 ? 23 : 27); const N = Math.min(RN, sim.teams.length);
+  const h = innerHeight; RH = Math.max(playing() && mark ? (CSS.supports('font', '-apple-system-body') ? 28 : 26) : 0, h < 720 ? 20 : h < 860 ? 23 : 27); const N = Math.min(RN, sim.teams.length);
   $('rank').style.height = N * RH + 'px';
   $('rank').innerHTML = sim.teams.map((t, i) => `<div class="rk" style="height:${RH}px;opacity:0"><span></span><i class="c" style="background:${css(color[i])}"></i><span>${full(i)}</span><span class="bar"><u style="background:${css(color[i])}"></u><span></span></span></div>`).join('');
   rows = [...$('rank').children].map(e => ({ e, no: e.children[0], u: e.querySelector('u'), n: e.querySelector('.bar span'), last: '' }));
@@ -406,7 +406,7 @@ const saveClears = () => { try { localStorage.setItem(CLEAR, JSON.stringify(clea
 function addClear(p) { const c = clears[p] ||= { n: 0, first: Date.now() }; c.n++; P.isNew = c.n === 1; saveClears(); if (!$('log').hidden) drawLog(); }
 
 /* 難しさ。対戦の途中でも変えられ、次の問題から効く。自分の県のパネル・県を選ぶ画面・きろくの3か所をそろえる */
-$('lv').innerHTML = `<legend>${rb('{難|むずか}しさ')}</legend>` + HARD.map((h, i) => `<label><input type="radio" name="lv" value="${i}"><span>${rb(h[0])}</span></label>`).join('');
+$('lv').innerHTML = `<span class="lg">${rb('{難|むずか}しさ')}</span>` + HARD.map((h, i) => `<label><input type="radio" name="lv" value="${i}"><span>${rb(h[0])}</span></label>`).join('');
 function setHard(v) { S.hard = v; $('lhard').value = v; $('lv').querySelector(`[value="${v}"]`).checked = true; save(); }
 
 /* 最初の画面 */

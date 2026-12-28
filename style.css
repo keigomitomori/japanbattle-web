@@ -1,6 +1,6 @@
 @font-face{font-family:Reggae;src:url(fonts/ReggaeOne-Regular.ttf);font-display:swap}
 @font-face{font-family:MPBlack;src:url(fonts/MPLUS1p-Black.ttf);font-display:swap}
-:root{--side:clamp(380px,100vw - 99dvh,40vw);color-scheme:dark;--sea:#0a1d2e;--panel:#050e18;--line:#1d3448;--ink:#fff;--sub:#a9bccb;--gold:#ffd34d;--red:#ff4d4d;--disp:MPBlack,"Hiragino Sans","Noto Sans JP",sans-serif;--big:Reggae,MPBlack,"Hiragino Sans",sans-serif}
+:root{--sb:env(safe-area-inset-bottom,0px);--side:clamp(380px,100vw - 99dvh,40vw);color-scheme:dark;--sea:#0a1d2e;--panel:#050e18;--line:#1d3448;--ink:#fff;--sub:#a9bccb;--gold:#ffd34d;--red:#ff4d4d;--disp:MPBlack,"Hiragino Sans","Noto Sans JP",sans-serif;--big:Reggae,MPBlack,"Hiragino Sans",sans-serif}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{overscroll-behavior:none}
@@ -59,10 +59,11 @@ header p{margin:2px 0 0;color:var(--sub);font-size:14px}
 #controls{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
 #play{min-width:116px}
 fieldset{border:0;margin:0;padding:0;display:flex;align-items:center;gap:6px}
-legend{float:left;font-size:13px;color:var(--sub);margin-right:4px;padding:0}
+/* Safari は fieldset を flex にしても legend を別の段に出すので、見出しは .lg(ただの文字)にする */
+.lg,legend{font-size:13px;color:var(--sub);margin-right:4px;padding:0}
 #speed label,#lv label{position:relative}
 #speed input,#lv input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
-#speed span,#lv label>span{display:block;padding:7px 11px;border:1px solid #36536b;border-radius:4px;font-size:14px}
+#speed label>span,#lv label>span{display:block;padding:7px 11px;border:1px solid #36536b;border-radius:4px;font-size:14px}
 #speed input:checked+span,#lv input:checked+span{background:#fff;color:#07121d;border-color:#fff;font-weight:700}
 #speed input:focus-visible+span,#lv input:focus-visible+span{outline:3px solid #7fd4ff;outline-offset:2px}
 #sound label{display:flex;align-items:center;gap:5px;min-height:40px;font-size:14px;margin-right:4px;cursor:pointer}
@@ -120,7 +121,7 @@ rt{font-size:.5em;font-weight:400;letter-spacing:0}.noruby rt{display:none}
 #gauge{display:flex;gap:5px}#gauge i{flex:1;height:18px;background:#04101b;border:1px solid #3d5c75;border-radius:3px;overflow:hidden}#gauge u{display:block;height:100%;width:0;background:#7f95a6}#gauge .full u{background:var(--gold)}#me.hot #gauge i:not(.full) u{background:#ff8a4c}#morale{grid-column:1/-1;display:flex;align-items:center;gap:10px;font-size:14px;line-height:24px}#morale[hidden]{display:none}#mlabel{color:var(--sub)}#morale .bar{display:flex;gap:3px;flex:0 1 150px}#morale .bar i{flex:1;height:10px;background:#04101b;border:1px solid #3d5c75;border-radius:2px}#morale .bar i.on{background:#8fd694;border-color:#8fd694}#morale[data-lv="0"] .bar i.on,#morale[data-lv="1"] .bar i.on{background:#ff8a4c;border-color:#ff8a4c}#morale[data-lv="2"] .bar i.on{background:#c8d4dd;border-color:#c8d4dd}#mword{white-space:nowrap}
 #pinch{grid-column:1/-1;min-height:24px;line-height:24px;font-size:14px;font-weight:700;color:#ffab7d;text-align:right}#me.safe{box-shadow:inset 0 0 0 2px #4dd8ff}#me.safe #pinch{color:#a5ecff;background:linear-gradient(#4dd8ff,#4dd8ff) right bottom/var(--safe) 3px no-repeat;padding-bottom:4px}
 #ask{grid-column:1/-1;min-height:54px;font-size:18px;white-space:normal}#ask:disabled{background:#1b3346;color:#c8d4dd;border-color:#36536b;opacity:1}
-#lv{grid-column:1/-1;flex-wrap:wrap}#lv legend{line-height:1.8}#lv label>span{line-height:1.8;padding:5px 11px 4px}
+#lv{grid-column:1/-1;flex-wrap:wrap}#lv .lg{line-height:1.8}#lv label>span{line-height:1.8;padding:5px 11px 4px}
 #ask.ready{animation:beat 1s ease-in-out infinite}@keyframes beat{50%{box-shadow:0 0 0 6px #ffd34d40}}
 #quiz{position:fixed;top:0;right:0;bottom:0;width:var(--side);z-index:4;background:#071827;border-top:8px solid var(--gold);padding:18px 28px 20px;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
 #quiz.guard{border-color:#5ab4ff}#quiz.revive{border-color:#3ddc84}#quiz.review{border-color:#c79bff}
@@ -173,12 +174,14 @@ rt{font-size:.5em;font-weight:400;letter-spacing:0}.noruby rt{display:none}
 
 #menu.pref h2{font-size:clamp(24px,3vw,34px)}#menu.pref .hard{margin-bottom:10px}#menu.pref .mf{margin-top:12px}
 
+/* Safari はふりがなを高い所に置くので、順位と県名では漢字に近づける(この条件に合うのは Safari だけ) */
+@supports (font:-apple-system-body){.play .rk rt{margin-bottom:-4px}#mename rt{margin-bottom:-6px}}
 #sclose{display:none}#rank{overflow:clip}#war.tight .red,#war.tight #outs{display:none}
 #clist.many{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:0 8px;font-size:13px}#clist.many small{display:none}#clist.many b{margin:0}
 
 /* 指で遊ぶ画面(iPad など): 押すところを大きくする。入力欄の文字が16pxより小さいと、押したときに画面が拡大される */
 @media(pointer:coarse){
-  button,#speed span,#lv label>span{min-height:44px}#speed span,#lv label>span{display:flex;align-items:center;padding:4px 14px;font-size:15px}
+  button,#speed label>span,#lv label>span{min-height:44px}#speed label>span,#lv label>span{display:flex;align-items:center;padding:4px 14px;font-size:15px}
   #sound label{min-height:44px}input[type=checkbox]:not(.sw){width:24px;height:24px}#vol{width:110px;height:44px}select,input:not([type=checkbox]):not([type=range]){min-height:44px;font-size:16px}
   #tabs button{min-height:48px;font-size:16px}#zoom button{min-width:52px;min-height:52px;font-size:20px}#zoom #zfit{font-size:16px}#card{bottom:78px}summary{padding:10px 0;font-size:13px}
   #menu button,#cover button{min-height:52px;font-size:17px}#qpass{min-height:48px;padding:0 20px;font-size:16px}#qa .chips canvas{width:52px;height:52px}
@@ -186,20 +189,20 @@ rt{font-size:.5em;font-weight:400;letter-spacing:0}.noruby rt{display:none}
 }
 /* タブレットの縦向き: 上に大きな地図、下に操作と順位。クイズは下からかぶせ、地図は見えているところの中央に寄せる */
 @media(min-width:700px) and (max-aspect-ratio:1/1){
-  body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) clamp(376px,34dvh,440px)}
-  #panel{position:relative;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto minmax(0,1fr) auto;gap:8px 24px;padding:12px 20px 8px;border-top:1px solid var(--line)}
+  body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) calc(clamp(376px,34dvh,440px) + var(--sb))}
+  #panel{position:relative;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto minmax(0,1fr) auto;gap:8px 24px;padding:12px 20px calc(8px + var(--sb));border-top:1px solid var(--line)}
   #controls{grid-area:1/1/2/3;justify-content:space-between}#me{grid-area:2/1/4/2;align-self:start}#lv{flex-wrap:nowrap}#lv label>span{padding:4px clamp(6px,1.4vw,14px);white-space:nowrap}#tabs{grid-area:2/2/3/3}#panel>section{grid-area:3/2/4/3;min-height:0}
   body:not(.play) #tabs{grid-column:1/3}body:not(.play) #panel>section{grid-column:1/3}
-  #sound{position:absolute;left:20px;bottom:8px;height:44px}#sound legend{display:none}header{grid-area:4/1/5/3;align-self:center;margin-left:290px}header p{display:none}h1{font-size:17px}footer{grid-area:4/2/5/3;border:0;padding:0;text-align:right;min-height:44px;align-content:center}details[open]{text-align:left}
+  #sound{position:absolute;left:20px;bottom:calc(8px + var(--sb));height:44px}#sound .lg{display:none}header{grid-area:4/1/5/3;align-self:center;margin-left:290px}header p{display:none}h1{font-size:17px}footer{grid-area:4/2/5/3;border:0;padding:0;text-align:right;min-height:44px;align-content:center}details[open]{text-align:left}
   #left strong{font-size:38px}body:not(.play) #war:not([hidden]){display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto auto minmax(0,1fr);gap:0 24px}body:not(.play) #war>h2{grid-area:1/1;align-self:start}body:not(.play) #rank{grid-area:1/1/5/2;margin-top:26px}body:not(.play) #left{grid-area:1/2}body:not(.play) #fav{grid-area:2/2;border:0;margin:0;padding:0}body:not(.play) #war>.red{grid-area:3/2}body:not(.play) #outs{grid-area:4/2;min-height:0}
-  #quiz{top:auto;left:0;width:auto;height:auto;min-height:54dvh;max-height:74dvh;padding:14px 28px 18px;gap:10px;border-top-width:6px}#quiz.mapmode{min-height:clamp(376px,34dvh,440px)}.qtable{grid-template-columns:1fr 1fr}.qtable li:last-child:nth-child(odd){grid-column:1/-1}
+  #quiz{top:auto;left:0;width:auto;height:auto;min-height:54dvh;max-height:74dvh;padding:14px 28px max(18px,var(--sb));gap:10px;border-top-width:6px}#quiz.mapmode{min-height:clamp(376px,34dvh,440px)}.qtable{grid-template-columns:1fr 1fr}.qtable li:last-child:nth-child(odd){grid-column:1/-1}
   #qa:not(.chart):not(.pad):not(:has(.kanji)){grid-template-columns:1fr 1fr}#qa.chart{grid-template-columns:repeat(4,1fr)}
   #qa.pad{grid-template-columns:auto 1fr;grid-template-rows:auto auto auto auto 1fr;gap:12px 24px;align-items:start}#qa.pad>*,#qa.pad>.chips,#qa.pad>.why{grid-column:2}#qa.pad>#qpad{grid-area:1/1/6/2;width:min(48vw,54dvh - 170px)}
   #qa.pad .chips{justify-content:flex-start}.tools{grid-template-columns:1fr 1fr}#qa .tools button{min-height:60px}.tools .main{grid-column:1/3}#quiz:has(.pad) #qpass{position:absolute;right:28px;bottom:22px}
 }
 /* 横向きで高さが低い画面(iPad の横向きなど): クイズの文字と間をつめて、答えと「つづける」まで見えるようにする */
 @media(max-height:800px) and (min-width:821px){
-  #quiz{padding:10px 24px 14px;gap:8px;border-top-width:6px}.qh h2{font-size:24px}.qs{font-size:15px;line-height:1.75}.qq{font-size:22px;line-height:1.75;margin:0}
+  #quiz{padding:10px 24px max(14px,var(--sb));gap:8px;border-top-width:6px}.qh h2{font-size:24px}.qs{font-size:15px;line-height:1.75}.qq{font-size:22px;line-height:1.75;margin:0}
   #qa{gap:8px}#qa button{min-height:52px;font-size:19px;padding:3px 14px}#qa.long button{font-size:16px;line-height:1.7}
   .qtable{grid-template-columns:1fr 1fr;font-size:15px}.qtable li{grid-template-columns:44px 1fr;padding:0 8px}.qtable li:last-child:nth-child(odd){grid-column:1/-1}.qhint{gap:6px;font-size:17px}
   #qr{gap:4px}#qr b{font-size:24px}#qr p{font-size:16px;line-height:1.8}#qnext{min-height:52px}
@@ -216,7 +219,7 @@ rt{font-size:.5em;font-weight:400;letter-spacing:0}.noruby rt{display:none}
   .sheet #sclose{display:block;position:fixed;z-index:6;top:8px;right:20px;min-width:110px}.sheet #tabs{position:fixed;z-index:6;top:0;left:0;right:0;padding:8px 20px 0;background:var(--panel)}
   .sheet #panel>section{position:fixed;z-index:5;inset:48px 0 0;padding:20px 20px 12px;background:var(--panel);overflow-y:auto}.sheet .cols{columns:4;column-gap:26px}.sheet #oddsout{columns:3}
   .sheet .cols>*,.sheet .ru,.sheet #lweak li{break-inside:avoid}.sheet #lkind,.sheet #lweak,.sheet #rules{break-inside:auto}.sheet .cols h2{break-after:avoid;margin:6px 0 2px;color:#fff;font-weight:700}.sheet #cmap,.sheet #lmap{max-width:250px}.sheet #lkind .od{grid-template-columns:0 0 104px 1fr 40px;gap:4px;padding:1px 0;font-size:13px}.sheet .note{font-size:12px;margin:4px 0}.sheet #logtop b{font-size:22px}.sheet #logtop{gap:6px;font-size:12px}.sheet #lweak li{padding:3px 0;font-size:13px}.sheet #lweak li:nth-child(n+9){display:none}.sheet #lkey{font-size:13px;gap:2px 12px}.sheet .row{margin:4px 0;flex-wrap:wrap}.sheet #seed{width:100px}
-  #panel{position:relative}#sound{position:absolute;left:24px;bottom:8px}#sound legend{display:none}#sound input[type=range]{width:90px}footer{margin-left:250px;min-height:44px;border:0;padding:0;text-align:right;align-content:center;white-space:nowrap}#panel:has(details[open]) footer{white-space:normal;margin:0;text-align:left}#panel:has(details[open]) #sound{display:none}
+  #panel{position:relative;padding-bottom:max(10px,var(--sb))}#sound{position:absolute;left:24px;bottom:max(8px,var(--sb))}#sound .lg{display:none}#sound input[type=range]{width:90px}footer{margin-left:250px;min-height:44px;border:0;padding:0;text-align:right;align-content:center;white-space:nowrap}#panel:has(details[open]) footer{white-space:normal;margin:0;text-align:left}#panel:has(details[open]) #sound{display:none}
   #menu{padding:10px 20px}#menu.pref .box{width:100%}#menu.pref h2{margin:0 0 2px;font-size:26px}#menu.pref .hard{margin-bottom:8px}.prefs{display:block;columns:3;column-gap:20px}.prefs>div{break-inside:avoid;padding-bottom:6px}.prefs h3{margin:0}.prefs p{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#menu .prefs button{position:relative;min-height:44px;padding:2px 7px;font-size:16px;gap:5px;justify-content:flex-start;white-space:nowrap}.prefs button em{position:absolute;right:3px;top:0;font-size:12px;margin:0}.prefs button em+em{right:16px}#menu.pref .mf{margin-top:4px}
 }
 @media(min-width:821px) and (min-aspect-ratio:1/1) and (max-height:760px) and (pointer:coarse){
@@ -225,10 +228,11 @@ rt{font-size:.5em;font-weight:400;letter-spacing:0}.noruby rt{display:none}
 @media(min-width:821px) and (min-aspect-ratio:1/1) and (max-height:1000px) and (pointer:coarse){#quiz.done .qtable{grid-template-columns:1fr 1fr;font-size:15px}#quiz.done .qtable li:last-child:nth-child(odd){grid-column:1/-1}#quiz.done:not(:has(.models)) #qa button:not(.yes,.no){display:none}}
 /* 小さめの iPad: 横向きは操作とカードをつめて順位の場所をあけ、縦向きは県選び・きろく・クイズをつめる */
 @media(min-width:821px) and (min-aspect-ratio:1/1) and (max-height:760px) and (pointer:coarse){
+  #qpad{width:clamp(190px,100dvh - 430px,min(100%,460px))}#menu.pref h2{font-size:22px}
   #controls{gap:6px 8px}#controls button{padding:0 11px;font-size:15px}#play{min-width:96px}#me{padding:8px 12px;gap:5px 12px}#lv{flex-wrap:nowrap}#lv label>span{padding:4px clamp(6px,1vw,14px);white-space:nowrap}#left strong{font-size:32px}#tabs button{min-height:44px}
 }
 @media(min-width:700px) and (max-aspect-ratio:1/1) and (max-height:1000px){
   #menu{padding-top:8px;padding-bottom:8px}#menu .prefs button{min-height:44px}#menu.pref .hard{margin-bottom:4px}#menu.pref .mf{margin-top:4px}
   .sheet #cmap,.sheet #lmap{max-width:180px}.sheet #clist.many{grid-template-columns:repeat(3,1fr);font-size:12px;gap:0 4px}.sheet #lkind .od{font-size:12px;padding:0}.sheet #lweak li:nth-child(n+7){display:none}
-  #quiz{max-height:80dvh}
+  #quiz{max-height:82dvh}
 }
