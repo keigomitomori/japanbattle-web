@@ -56,6 +56,11 @@
   const state = p => { const I = items[p], seen = I.filter(i => rec(i.key)); if (!seen.length) return 0; if (seen.some(i => !rec(i.key).last)) return 3; return seen.filter(i => rec(i.key).box >= 2).length >= 4 ? 2 : 1; };   // 0まだ 1練習中 2覚えた 3苦手
 
   const MIX = { 1: [25, 55, 20, 0], 2: [0, 20, 60, 20], 3: [0, 10, 45, 45] };       // 難しさの設定ごとに、★1〜4をどの割合(%)で出すか。ふつう=最難関は出さない、むずかしい=★3が中心、最難関=★3と★4が半分ずつ
+  // どの県の問題を出すか。攻める場所とは関係なく全国から選ぶ。最近出た県(recent: 答えた問題の鍵)はさけ、まだ1問も答えていない県と、復習の来た県を出やすくする
+  function where(recent = []) {
+    const near = new Set(recent.slice(-30).map(k => parseInt(k)));
+    return weighted(items.map((_, p) => p), p => (near.has(p) ? .02 : 1) * (items[p].some(i => isDue(i.key)) || !items[p].some(i => rec(i.key)) ? 2 : 1));
+  }
   function choose(p, { hard = 1, grade = 4, avoid = [] } = {}) {      // 学年 → ★ → 種類 → 問題の順に選ぶ。間違えた問題と、まだ出ていない問題は出やすい
     const G = GRADES[grade], g = +weighted(Object.keys(G), k => G[k]), w = [...MIX[hard]]; if (grade > 4) { w[1] += w[0]; w[0] = 0; }      // 5年・6年では★1(県名など)のかわりに★2を出す
     const ok = [...items[p], ...more].filter(i => i.g === g && w[i.lv - 1]), kinds = avoid.slice(-2).map(k => byKey.get(k)?.kind); const c0 = [i => !avoid.includes(i.key) && !kinds.includes(i.kind), i => !avoid.includes(i.key), i => i.key !== avoid.at(-1), () => true]; let c = ok; for (const f of c0) if ((c = ok.filter(f)).length) break;
@@ -123,5 +128,5 @@
     return o;
   }
   const label = it => { if (it.p < 0) { const q = D.more[it.i]; return q[8] ? `地図記号（${q[8]}）` : plain(q[4]); } const g = src[it.kind]?.(it.p)[it.i], t = KINDS[it.kind][0]; return it.kind === 'fact' ? plain(D.facts[it.p][it.i][1]) : it.kind === 'size' ? ['面積', '人口'][g.k] : it.kind === 'border' ? t + (it.i ? '（となり合う）' : '（となり合わない）') : it.kind === 'rail' ? plain(g[0]) : D.lore[it.kind] || it.kind === 'geo' ? plain(g[1]) : it.kind === 'ind' ? plain(g[0]) : it.kind === 'old' ? '昔の国名 ' + plain(g[0]) : it.kind === 'why' ? plain(g[1]) : it.kind === 'clim' ? '雨温図 ' + plain(g[1]) : g ? `${t} ${plain(g.name)}` : t; };
-  root.BattleQuiz = { ruby, plain, pref, region, regionOf, near, items, more, byKey, GRADES, sign, KINDS, answer, rec, isDue, due, state, land, chart, choose, make, label, weighted, dayKey, get log() { return log; }, clear() { log = { items: {}, days: {} }; save(); } };
+  root.BattleQuiz = { ruby, plain, pref, region, regionOf, near, items, more, byKey, GRADES, sign, KINDS, answer, rec, isDue, due, state, land, chart, where, choose, make, label, weighted, dayKey, get log() { return log; }, clear() { log = { items: {}, days: {} }; save(); } };
 })(typeof self !== 'undefined' ? self : globalThis);
