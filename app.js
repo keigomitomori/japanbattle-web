@@ -24,7 +24,7 @@ const PRESETS = [
 
 /* ---------- 保存(この端末だけ) ---------- */
 let saved = {}; try { saved = JSON.parse(localStorage.getItem('todofuken-battle') || '{}'); } catch { }
-const S = { rules: clone(DEFAULT_RULES), unit: saved.unit === 'region' ? 'region' : 'pref', speed: [1, 3, 10, 50].includes(saved.speed) ? saved.speed : 3, bgm: saved.bgm !== false, se: saved.se !== false, vol: Number.isFinite(saved.vol) ? clamp(saved.vol, 0, 100) : 60, fav: String(saved.fav || ''), me: Number.isInteger(saved.me) && M.prefs[saved.me] ? saved.me : -1, ruby: saved.ruby !== false, hard: [1, 2, 3].includes(saved.hard) ? saved.hard : 2 };
+const S = { rules: clone(DEFAULT_RULES), unit: saved.unit === 'region' ? 'region' : 'pref', speed: [1, 3, 10, 50].includes(saved.speed) ? saved.speed : 3, bgm: saved.bgm !== false, se: saved.se !== false, vol: Number.isFinite(saved.vol) ? clamp(saved.vol, 0, 100) : 60, fav: String(saved.fav || ''), me: Number.isInteger(saved.me) && M.prefs[saved.me] ? saved.me : -1, ruby: saved.ruby !== false, hard: [1, 2, 3].includes(saved.hard) && (saved.hv || saved.hard !== 2) ? saved.hard : 1, hv: 1 };      // hv: 初期設定が「むずかしい」だったころの保存と見分ける印。印のない「むずかしい」は「ふつう」にする
 const HARD = [, ['ふつう', '{基本|きほん}が{中心|ちゅうしん}。むずかしい{問題|もんだい}も{少|すこ}し'], ['むずかしい', '{地形|ちけい}・{工業|こうぎょう}・{農産物|のうさんぶつ}が{中心|ちゅうしん}。{最難関|さいなんかん}も{少|すこ}し'], ['{最難関|さいなんかん}', '{理由|りゆう}・{雨温図|うおんず}・{表|ひょう}・{人物|じんぶつ}が{半分|はんぶん}くらい']];
 let mode = 'auto', P = null, quiz = null;        // P: 県を選んで遊ぶモードの1試合分の状態 / quiz: 出題中の問題
 const playing = () => mode === 'play', liveRules = () => { const r = clone(S.rules); if (playing()) r.sea.on = true; return r; };
@@ -73,7 +73,7 @@ function repaint() {
   stale = false; dirty = borderDirty = true;
 }
 function home() { view.k = 1; const s = view.base; view.x = (view.w - M.w * s) / 2; view.y = (view.h - M.h * s) / 2; stale = true; $('zfit').hidden = true; }
-function resize() { const r = $('stage').getBoundingClientRect(); if (!r.width || !r.height) return; view.w = r.width; view.h = r.height; view.dpr = Math.min(2, devicePixelRatio || 1); for (const c of [cv, fillC, lineC]) { c.width = Math.round(r.width * view.dpr); c.height = Math.round(r.height * view.dpr); } view.base = Math.min(r.width / M.w, r.height / M.h) * .985; cam = null; home(); if (quiz) aim(); }
+function resize() { const r = $('stage').getBoundingClientRect(); if (!r.width || !r.height) return; view.w = r.width; view.h = r.height; view.dpr = Math.min(2, devicePixelRatio || 1); for (const c of [cv, fillC, lineC]) { c.width = Math.round(r.width * view.dpr); c.height = Math.round(r.height * view.dpr); } view.base = Math.min(r.width / M.w, r.height / M.h); cam = null; home(); if (quiz) aim(); }
 function zoomAt(px, py, f) { cam = null; const k = clamp(view.k * f, 1, 24), g = k / view.k; view.x = px - (px - view.x) * g; view.y = py - (py - view.y) * g; view.k = k; if (k === 1) home(); else hold(); }
 function hold() { const s = scale(), w = M.w * s, h = M.h * s, m = 80; view.x = clamp(view.x, m - w, view.w - m); view.y = clamp(view.y, m - h, view.h - m); stale = true; $('zfit').hidden = view.k === 1; }
 
@@ -122,7 +122,7 @@ function draw(now) {
   if (borderDirty) { border = new Path2D(); mine = playing() ? new Path2D() : null; for (let i = 0; i < arcs.length; i++) if (arcPath[i]) { const a = sim.owner[sides[i][0]], b = sim.owner[sides[i][1]]; if (a !== b) { border.addPath(arcPath[i]); if (mine && (a === S.me || b === S.me)) mine.addPath(arcPath[i]); } } borderDirty = false; }
   cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = '#0a1d2e'; cx.fillRect(0, 0, cv.width, cv.height);
   setT(cx); cx.lineJoin = cx.lineCap = 'round';
-  cx.strokeStyle = '#3f6580'; cx.lineWidth = px; const I = M.inset; cx.strokeRect(I[0] + 120, I[1], I[2] - 120, I[3]);
+  cx.strokeStyle = '#3f6580'; cx.lineWidth = px; const I = M.inset; cx.strokeRect(...I);
   if (sim.rules.sea.on) { cx.setLineDash([3 * px, 4 * px]); cx.strokeStyle = 'rgba(150,200,230,.34)'; cx.beginPath(); for (const e of M.sea) if (e.length > 2) { cx.moveTo(e[2], e[3]); cx.lineTo(e[4], e[5]); } cx.stroke(); cx.setLineDash([]); }
   cx.setTransform(1, 0, 0, 1, 0, 0); cx.drawImage(fillC, 0, 0); cx.drawImage(lineC, 0, 0); setT(cx);
   cx.strokeStyle = '#03101a'; cx.lineWidth = clamp(1.5 * Math.sqrt(view.k), 1.5, 3.5) * px; cx.stroke(border);

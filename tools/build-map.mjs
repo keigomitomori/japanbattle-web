@@ -13,7 +13,7 @@ const T = JSON.parse(fs.readFileSync(src, 'utf8'));
 const { scale: [sx, sy], translate: [tx, ty] } = T.transform;
 const geoms = Object.values(T.objects)[0].geometries;
 const PREFS = '北海道 青森県 岩手県 宮城県 秋田県 山形県 福島県 茨城県 栃木県 群馬県 埼玉県 千葉県 東京都 神奈川県 新潟県 富山県 石川県 福井県 山梨県 長野県 岐阜県 静岡県 愛知県 三重県 滋賀県 京都府 大阪府 兵庫県 奈良県 和歌山県 鳥取県 島根県 岡山県 広島県 山口県 徳島県 香川県 愛媛県 高知県 福岡県 佐賀県 長崎県 熊本県 大分県 宮崎県 鹿児島県 沖縄県'.split(' ');
-const AMAMI = new Set('奄美市 大和村 宇検村 瀬戸内町 龍郷町 喜界町 徳之島町 天城町 伊仙町 和泊町 知名町 与論町'.split(' '));
+const AMAMI = new Set('奄美市 大和村 宇検村 瀬戸内町 龍郷町 喜界町 徳之島町 天城町 伊仙町 和泊町 知名町 与論町 十島村'.split(' '));
 const CAPITALS = '札幌市中央区 青森市 盛岡市 仙台市青葉区 秋田市 山形市 福島市 水戸市 宇都宮市 前橋市 さいたま市浦和区 千葉市中央区 新宿区 横浜市中区 新潟市中央区 富山市 金沢市 福井市 甲府市 長野市 岐阜市 静岡市葵区 名古屋市中区 津市 大津市 京都市上京区 大阪市中央区 神戸市中央区 奈良市 和歌山市 鳥取市 松江市 岡山市北区 広島市中区 山口市 徳島市 高松市 松山市 高知市 福岡市博多区 佐賀市 長崎市 熊本市中央区 大分市 宮崎市 鹿児島市 那覇市'.split(' ');
 
 // 実座標(m)のアーク
@@ -69,10 +69,10 @@ for (;;) {                                   // Borůvka 風に1本ずつ
   addSea(...best);
 }
 
-// 配置: 沖縄・奄美は左上の枠へ。単位は100m、y下向き
+// 配置: 沖縄・奄美・トカラ列島は左上の枠へ(トカラを外に置くと縦に長くなり、日本全体が小さく見える)。単位は100m、y下向き
 const mainB = [1e9, 1e9, -1e9, -1e9], insB = [1e9, 1e9, -1e9, -1e9];
 cells.forEach((c, i) => { const B = c.inset ? insB : mainB, b = box[i]; B[0] = Math.min(B[0], b[0]); B[1] = Math.min(B[1], b[1]); B[2] = Math.max(B[2], b[2]); B[3] = Math.max(B[3], b[3]); });
-const PAD = 25e3, IP = 35e3, off = [mainB[0] - PAD + IP - insB[0], mainB[3] - IP - insB[3]];
+const PAD = 12e3, FR = 6e3, IP = 20e3, off = [mainB[0] - PAD + FR + IP - insB[0], mainB[3] + PAD - FR - IP - insB[3]];      // 外の余白・枠の外の余白・枠の中の余白
 const put = (p, ins) => [Math.round((p[0] + (ins ? off[0] : 0) - mainB[0] + PAD) / 100), Math.round((mainB[3] + PAD - p[1] - (ins ? off[1] : 0)) / 100)];
 const arcs = real.map((a, k) => { const ins = cells[own[k][0]]?.inset; let px = 0, py = 0; const o = []; a.forEach((p, i) => { const [x, y] = put(p, ins); if (i && x === px && y === py && i < a.length - 1) return; o.push(x - px, y - py); px = x; py = y; }); return o; });
 
@@ -91,8 +91,7 @@ const adj = [...land].map(k => k.split(',').map(Number));
 const caps = CAPITALS.map((n, p) => { const i = cells.findIndex(c => c.pref === p && c.name === n); if (i < 0) throw new Error('県庁所在地なし ' + n); return i; });
 const seaOut = sea.map(([i, j, p, q]) => [i, j, ...(cells[i].inset === cells[j].inset ? [...put(p, cells[i].inset), ...put(q, cells[j].inset)] : [])]);
 const [W, H] = put([mainB[2] + PAD, mainB[1] - PAD], false);
-const ins = [0, 0, Math.round((insB[2] - insB[0] + 2 * IP) / 100), Math.round((insB[3] - insB[1] + 2 * IP) / 100)];
-ins[0] = 0; ins[1] = Math.round(PAD / 100);
+const ins = [FR / 100, FR / 100, Math.round((insB[2] - insB[0] + 2 * IP) / 100), Math.round((insB[3] - insB[1] + 2 * IP) / 100)];
 fs.writeFileSync(dst, `// 出典:「国土数値情報（行政区域データ）」（国土交通省）を加工して作成（令和6年1月1日時点, CC BY 4.0）\n// cells: [名前, 都道府県番号(0始まり), ラベルx, ラベルy, 面積km2, 左上の枠か, [輪郭ごとのアーク番号]]\nwindow.MAP = {\n"w":${W},"h":${H},"inset":${JSON.stringify(ins)},\n"prefs":${JSON.stringify(PREFS)},\n"capitals":${JSON.stringify(caps)},\n"cells":[\n${out.map(c => JSON.stringify(c)).join(',\n')}\n],\n"land":${JSON.stringify(adj)},\n"sea":${JSON.stringify(seaOut)},\n"arcs":[\n${arcs.map(a => JSON.stringify(a)).join(',\n')}\n]};\n`);
 const cnt = {}; cells.forEach(c => cnt[PREFS[c.pref]] = (cnt[PREFS[c.pref]] || 0) + 1);
 console.log({ cells: cells.length, land: adj.length, sea: sea.length, W, H, ins, bytes: fs.statSync(dst).size });
