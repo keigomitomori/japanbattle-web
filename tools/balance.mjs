@@ -15,7 +15,7 @@ if (isMainThread) {
         S.step(); if (S.winner >= 0) break;
         if (!S.count[me]) { if (rev < 3) { r.q++; if (Math.random() < p) { const ev = S.revive(me, S.reviveSize(), HELP * 1.5, GUARD); if (ev.revive !== me) throw new Error('復活できない'); r.rev++; ga = 3; } rev++; } continue; }
         ga = Math.min(3, ga + S.pinch(me, MAX) / G);
-        if (ga >= 1) { ga--; r.q++; if (Math.random() < p) { const E = S.edgesOf(me); if (E.length) S.boost(me, E[Math.floor(Math.random() * E.length)][1], S.gain(me, GAIN[(r => r < .2 ? 1 : r < .6 ? 2 : 3)(Math.random())]), HELP); } }
+        if (ga >= 1) { ga--; r.q++; if (Math.random() < p) { const E = S.edgesOf(me); if (E.length) S.boost(me, E[Math.floor(Math.random() * E.length)][1], S.gain(me, GAIN[(r => r < .2 ? 1 : r < .8 ? 2 : 3)(Math.random())]), HELP); } }
       }
       const c = new Int32Array(47); for (const o of S.owner) c[o]++; if (c.some((v, i) => v !== S.count[i])) throw new Error('領土数の不整合');
       if (S.out.map(o => o.rank).join() !== S.out.map((_, i) => i + 2).join() || S.out.length !== 46 || new Set(S.out.map(o => o.team)).size !== 46) throw new Error('順位の不整合');

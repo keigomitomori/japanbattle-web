@@ -9,8 +9,8 @@
   const rnd = n => Math.floor(Math.random() * n), pick = a => a[rnd(a.length)], shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1);[a[i], a[j]] = [a[j], a[i]]; } return a; };
   const weighted = (a, w) => { const ws = a.map(w), sum = ws.reduce((x, y) => x + y, 0); let r = Math.random() * sum; for (let i = 0; i < a.length; i++) if ((r -= ws[i]) <= 0) return a[i]; return a[a.length - 1]; };
 
-  /* ---------- 問題の種類と難しさ(★1〜4) ---------- */
-  const KINDS = { name: ['場所と県名', 1], region: ['地方', 1], cap: ['県庁所在地', 2], find: ['地図で探す', 2], fact: ['名所・工芸品・特色', 2], write: ['漢字で書く', 2], food: ['食べ物', 2], border: ['となりの県', 3], geo: ['山地・川・平野・海', 3], ind: ['工業', 3], old: ['昔の国名', 3], prod: ['農産物の順位', 3], rail: ['新幹線', 3], size: ['面積・人口', 3], town: ['市', 3], fest: ['祭り・行事', 3], man: ['歴史の人物', 3], lead: ['全国1位の県', 4], table: ['順位表を読む', 4], clim: ['雨温図', 4], hint: ['ヒントから当てる', 4], why: ['理由・しくみを考える', 4] };
+  /* ---------- 問題の種類と難しさ(★1・2=ふつう、★3=むずかしい、★4=最難関) ---------- */
+  const KINDS = { name: ['場所と県名', 1], region: ['地方', 1], cap: ['県庁所在地', 2], find: ['地図で探す', 2], fact: ['名所・工芸品・特色', 2], write: ['漢字で書く', 2], food: ['食べ物', 2], border: ['となりの県', 3], geo: ['山地・川・平野・海', 3], ind: ['工業', 3], old: ['昔の国名', 3], prod: ['農産物の順位', 3], rail: ['新幹線', 3], size: ['面積・人口', 3], town: ['市', 3], fest: ['祭り・行事', 3], man: ['歴史の人物', 4], lead: ['全国1位の県', 4], table: ['順位表を読む', 4], clim: ['雨温図', 4], hint: ['ヒントから当てる', 4], why: ['理由・しくみを考える', 4] };
   const TIMES = { geo: 3, prod: 3, ind: 2, table: 2, clim: 1, hint: 1, lead: 2, why: 3 };      // 同じ難しさの中での出やすさ(書いていない種類は1)。入試によく出る種類を多めに
   const land = M.prefs.map(() => new Set()); for (const e of M.land) { const a = M.cells[e[0]][1], b = M.cells[e[1]][1]; if (a !== b && a + b !== 32 + 36) { land[a].add(b); land[b].add(a); } }   // 岡山と香川は小さな島の上だけで接するので除く
   const asks = g => g[4] || g[2], top = D.prod, stem = p => M.prefs[p].replace(/[都府県]$/, '');
@@ -36,11 +36,12 @@
   const due = (now = Date.now()) => Object.keys(log.items).filter(k => byKey.has(k) && isDue(k, now)).sort((a, b) => log.items[a].due - log.items[b].due);
   const state = p => { const I = items[p], seen = I.filter(i => rec(i.key)); if (!seen.length) return 0; if (seen.some(i => !rec(i.key).last)) return 3; return seen.filter(i => rec(i.key).box >= 2).length >= 4 ? 2 : 1; };   // 0まだ 1練習中 2覚えた 3苦手
 
-  const MIX = { 1: [2, 4, 3, 1], 2: [0, 2, 4, 4], 3: [0, 0, 3, 7] };       // 難しさの設定ごとに、★1〜4をどの割合で出すか
+  const MIX = { 1: [25, 55, 20, 0], 2: [0, 20, 60, 20], 3: [0, 10, 45, 45] };       // 難しさの設定ごとに、★1〜4をどの割合(%)で出すか。ふつう=最難関は出さない、むずかしい=★3が中心、最難関=★3と★4が半分ずつ
   function choose(p, { hard = 2, avoid = [] } = {}) {      // 種類をかたよらせずランダムに。間違えた問題と、まだ出ていない問題は出やすい
     const w = MIX[hard], ok = items[p].filter(i => w[i.lv - 1]), kinds = avoid.slice(-2).map(k => byKey.get(k)?.kind); const c0 = [i => !avoid.includes(i.key) && !kinds.includes(i.kind), i => !avoid.includes(i.key), i => i.key !== avoid.at(-1), () => true]; let c = ok; for (const f of c0) if ((c = ok.filter(f)).length) break;
+    const l = weighted([...new Set(c.map(i => i.lv))], l => w[l - 1]); c = c.filter(i => i.lv === l);      // 先に★を決め、復習の問題もその★の中から選ぶ(割合をくずさない)
     const d = c.filter(i => isDue(i.key)); if (d.length && Math.random() < .4) return pick(d);
-    const l = weighted([...new Set(c.map(i => i.lv))], l => w[l - 1]); c = c.filter(i => i.lv === l); const k = weighted([...new Set(c.map(i => i.kind))], k => TIMES[k] || 1); return weighted(c.filter(i => i.kind === k), i => rec(i.key) ? 1 : 3);
+    const k = weighted([...new Set(c.map(i => i.kind))], k => TIMES[k] || 1); return weighted(c.filter(i => i.kind === k), i => rec(i.key) ? 1 : 3);
   }
 
   /* ---------- 出題 ---------- */
