@@ -169,7 +169,7 @@ rt{font-size:.5em;font-weight:400;letter-spacing:0}.noruby rt{display:none}
   #zoom{right:8px;bottom:8px}
   .od{grid-template-columns:24px 14px 80px 1fr 78px}
 }
-@media(max-height:800px) and (min-width:821px){#panel{gap:6px;padding-top:10px}#left strong{font-size:42px}.rk{font-size:14px}header p{display:none}h2{margin:5px 0 2px}}
+@media(max-height:800px) and (min-width:821px),(max-height:850px) and (min-width:821px) and (pointer:coarse){#panel{gap:6px;padding-top:10px}#left strong{font-size:42px}.rk{font-size:14px}header p{display:none}h2{margin:5px 0 2px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 #menu.pref h2{font-size:clamp(24px,3vw,34px)}#menu.pref .hard{margin-bottom:10px}#menu.pref .mf{margin-top:12px}
@@ -201,7 +201,7 @@ rt{font-size:.5em;font-weight:400;letter-spacing:0}.noruby rt{display:none}
   #qa.pad .chips{justify-content:flex-start}.tools{grid-template-columns:1fr 1fr}#qa .tools button{min-height:60px}.tools .main{grid-column:1/3}#quiz:has(.pad) #qpass{position:absolute;right:28px;bottom:22px}
 }
 /* 横向きで高さが低い画面(iPad の横向きなど): クイズの文字と間をつめて、答えと「つづける」まで見えるようにする */
-@media(max-height:800px) and (min-width:821px){
+@media(max-height:800px) and (min-width:821px),(max-height:850px) and (min-width:821px) and (pointer:coarse){
   #quiz{padding:10px 24px max(14px,var(--sb));gap:8px;border-top-width:6px}.qh h2{font-size:24px}.qs{font-size:15px;line-height:1.75}.qq{font-size:22px;line-height:1.75;margin:0}
   #qa{gap:8px}#qa button{min-height:52px;font-size:19px;padding:3px 14px}#qa.long button{font-size:16px;line-height:1.7}
   .qtable{grid-template-columns:1fr 1fr;font-size:15px}.qtable li{grid-template-columns:44px 1fr;padding:0 8px}.qtable li:last-child:nth-child(odd){grid-column:1/-1}.qhint{gap:6px;font-size:17px}
@@ -227,7 +227,7 @@ rt{font-size:.5em;font-weight:400;letter-spacing:0}.noruby rt{display:none}
 }
 @media(min-width:821px) and (min-aspect-ratio:1/1) and (max-height:1000px) and (pointer:coarse){#quiz.done .qtable{grid-template-columns:1fr 1fr;font-size:15px}#quiz.done .qtable li:last-child:nth-child(odd){grid-column:1/-1}#quiz.done:not(:has(.models)) #qa button:not(.yes,.no){display:none}}
 /* 小さめの iPad: 横向きは操作とカードをつめて順位の場所をあけ、縦向きは県選び・きろく・クイズをつめる */
-@media(min-width:821px) and (min-aspect-ratio:1/1) and (max-height:760px) and (pointer:coarse){
+@media(min-width:821px) and (min-aspect-ratio:1/1) and (max-height:850px) and (pointer:coarse){
   #qpad{width:clamp(190px,100dvh - 430px,min(100%,460px))}#menu.pref h2{font-size:22px}
   #controls{gap:6px 8px}#controls button{padding:0 11px;font-size:15px}#play{min-width:96px}#me{padding:8px 12px;gap:5px 12px}#lv{flex-wrap:nowrap}#lv label>span{padding:4px clamp(6px,1vw,14px);white-space:nowrap}#left strong{font-size:32px}#tabs button{min-height:44px}
 }
@@ -236,3 +236,6 @@ rt{font-size:.5em;font-weight:400;letter-spacing:0}.noruby rt{display:none}
   .sheet #cmap,.sheet #lmap{max-width:180px}.sheet #clist.many{grid-template-columns:repeat(3,1fr);font-size:12px;gap:0 4px}.sheet #lkind .od{font-size:12px;padding:0}.sheet #lweak li:nth-child(n+7){display:none}
   #quiz{max-height:82dvh}
 }
+/* 全画面: iPad では左上に「×」が出るので、画面いっぱいに開いたタブをその右から並べる */
+#zoom .fs{font-size:14px;padding:0 12px}
+@media(pointer:coarse){#zoom .fs{font-size:16px}html:fullscreen .sheet #tabs{padding-left:96px}}
