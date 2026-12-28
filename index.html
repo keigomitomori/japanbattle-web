@@ -65,6 +65,10 @@
   <section id="log" role="tabpanel" aria-labelledby="t-log" hidden>
     <div id="logtop"></div>
     <button id="lrev" class="main"></button>
+    <h2>クリアした都道府県</h2>
+    <div id="ctop"></div>
+    <canvas id="cmap" aria-label="クリアした都道府県を金色にした日本地図"></canvas>
+    <ul id="clist"></ul>
     <h2>都道府県ごとの習熟度</h2>
     <div id="lkey"></div>
     <canvas id="lmap" aria-label="習熟度で色分けした日本地図"></canvas>
@@ -76,7 +80,7 @@
     <h2>設定</h2>
     <div class="row"><label for="lruby">ふりがな</label><input type="checkbox" role="switch" class="sw" id="lruby"></div>
     <div class="row"><label for="lhard">問題の難しさ</label><select id="lhard"></select></div>
-    <p class="note">「覚えた」は、日をあけて2回以上正解した問題が4問以上あり、間違えたままの問題がない県です。間違えた問題は同じ日にもう一度、正解すると翌日、3日後、7日後の順に復習に出ます。記録はこのブラウザの中だけに残ります。</p>
+    <p class="note">「覚えた」は、日をあけて2回以上正解した問題が4問以上あり、間違えたままの問題がない県です。間違えた問題は同じ日にもう一度、正解すると翌日、3日後、7日後の順に復習に出ます。記録はこのブラウザの中だけに残ります。「記録を消す」を押すと、クリアした都道府県の記録も消えます。</p>
     <button id="lclear">記録を消す</button>
   </section>
   <section id="rule" role="tabpanel" aria-labelledby="t-rule" hidden>
@@ -93,7 +97,7 @@
     <div id="prog" hidden><i></i><span></span></div>
     <div id="oddsout"></div>
   </section>
-  <footer>地図: 「国土数値情報（行政区域データ）」（国土交通省、令和6年1月1日時点、CC BY 4.0）<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2024.html">データの配布元</a>を加工して作成。政令指定都市は区ごと。小笠原村は含みません。海の航路と対戦の展開は独自のもので、国が作成したものではありません。クイズの統計は、農林水産省の作物統計・畜産統計・漁業生産統計などと、気象庁の平年値（1991〜2020年）、国土地理院の面積調、2020年国勢調査（総務省統計局）を加工して使っています。</footer>
+  <footer>地図: 「国土数値情報（行政区域データ）」（国土交通省、令和6年1月1日時点、CC BY 4.0）<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2024.html">データの配布元</a>を加工して作成。政令指定都市は区ごと。小笠原村は含みません。海の航路と対戦の展開は独自のもので、国が作成したものではありません。クイズの統計は、農林水産省の作物統計・畜産統計・漁業生産統計などと、気象庁の平年値（1991〜2020年）、国土地理院の面積調、2020年国勢調査（総務省統計局）を加工して使っています。漢字のお手本の線は、<a href="https://kanjivg.tagaini.net/">KanjiVG</a>（© Ulrich Apel、<a href="https://creativecommons.org/licenses/by-sa/3.0/deed.ja">CC BY-SA 3.0</a>）を加工して使っています。</footer>
 </aside>
 <div id="quiz" role="dialog" aria-labelledby="qq" hidden></div>
 <div id="menu" role="dialog" aria-label="遊び方" hidden></div>
@@ -106,6 +110,8 @@
 <script src="quiz-plus.js"></script>
 <script src="quiz-stat.js"></script>
 <script src="quiz.js"></script>
+<script src="kaku-data.js"></script>
+<script src="kaku.js"></script>
 <script src="sound.js"></script>
 <script src="app.js"></script>
 </body>

@@ -16,6 +16,7 @@ python3 -m http.server 8347
 
 - `sim.js` 対戦の計算（画面に依存しません）
 - `quiz*.js` クイズの問題と出題（`quiz-plus.js` は `tools/build-quiz.mjs` で作ります）
+- `kaku.js` 手書きの漢字の採点（形だけを見ます。書き順は見ません）。`kaku-data.js` はお手本の線（`tools/build-kaku.mjs` で作ります）
 - `app.js` / `style.css` / `sound.js` 画面と音
 - `map-data.js` 地図
 - `tools/` 地図と問題を作る道具、検査
@@ -23,10 +24,12 @@ python3 -m http.server 8347
 ```bash
 node tools/check.mjs
 node tools/check-quiz.mjs
+node tools/check-kaku.mjs
 ```
 
 ## 出典
 
 - 地図:「国土数値情報（行政区域データ）」（国土交通省、令和6年1月1日時点、CC BY 4.0）を加工して作成
 - 統計: 農林水産省、気象庁、国土地理院、総務省統計局の公表値を加工
+- 漢字のお手本の線: KanjiVG（© Ulrich Apel、CC BY-SA 3.0）を加工。`kaku-data.js` も同じ条件（CC BY-SA 3.0）です
 - フォント: Reggae One、M PLUS 1p（SIL Open Font License 1.1）
