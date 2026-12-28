@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>都道府県バトルロワイヤル</title>
+<meta name="description" content="47都道府県が日本地図の上で領土を取り合う陣取りシミュレーター。自分の県を選び、都道府県クイズに答えて領土を広げる遊び方もあります。">
+<link rel="canonical" href="https://japanbattle.com/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="都道府県バトルロワイヤル">
+<meta property="og:description" content="47都道府県が日本地図の上で領土を取り合う陣取りシミュレーター。都道府県クイズに答えて、自分の県を勝たせよう。">
+<meta property="og:url" content="https://japanbattle.com/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23050e18'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%23ffd34d'/%3E%3C/svg%3E">
+<meta name="claude:search" content="47都道府県が隣の市区町村を1つずつ奪い合い、最後に残る1つを決める陣取りシミュレーター。日本地図の上で領土が塗り替わり、右側に領土ランキングと脱落一覧が出る。自動で眺めるモードと、自分の県を選び、都道府県クイズに答えて領土を広げるモードがある。ルールのON/OFF、勝率調べ、間違えた問題の復習と学習記録つき。暗い海に鮮やかな色分け地図の画面。">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage" aria-label="対戦地図">
+  <canvas id="map"></canvas>
+  <div id="tip" hidden></div>
+  <div id="zoom"><button id="zin" aria-label="地図を拡大">＋</button><button id="zout" aria-label="地図を縮小">−</button><button id="zfit" hidden>全体に戻す</button></div>
+  <div id="banner" role="status"></div>
+  <div id="card" role="status"></div>
+  <div id="cover"></div>
+</main>
+<aside id="panel">
+  <header>
+    <h1><span id="unitname">47都道府県</span><b>バトルロワイヤル</b></h1>
+    <p>隣り合う市区町村を奪い合い、最後まで残るのはどこか。</p>
+  </header>
+  <div id="controls">
+    <button id="play" class="main">対戦開始</button>
+    <button id="again">最初から</button>
+    <button id="skip">結果まで進める</button>
+    <button id="mode">遊び方を選ぶ</button>
+    <fieldset id="speed"><legend>速さ</legend></fieldset>
+    <fieldset id="sound"><legend>音</legend>
+      <label><input type="checkbox" id="bgm" checked>BGM</label>
+      <label><input type="checkbox" id="se" checked>効果音</label>
+      <input type="range" id="vol" min="0" max="100" value="60" aria-label="音量">
+    </fieldset>
+  </div>
+  <div id="me" hidden>
+    <div class="who"><i class="c"></i><b id="mename"></b><span id="mestat"></span></div>
+    <div id="gauge" role="img"><i><u></u></i><i><u></u></i><i><u></u></i></div>
+    <div id="morale"><span id="mlabel"></span><span class="bar" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><b id="mword"></b></div>
+    <span id="pinch"></span>
+    <button id="ask" class="main"></button>
+  </div>
+  <div id="tabs" role="tablist">
+    <button role="tab" id="t-war" aria-controls="war" aria-selected="true">戦況</button>
+    <button role="tab" id="t-log" aria-controls="log" aria-selected="false" hidden>きろく</button>
+    <button role="tab" id="t-rule" aria-controls="rule" aria-selected="false">ルール</button>
+    <button role="tab" id="t-odds" aria-controls="odds" aria-selected="false">勝率を調べる</button>
+  </div>
+  <section id="war" role="tabpanel" aria-labelledby="t-war">
+    <div id="left">残り <strong id="alive">47</strong> <span>/ <span id="total">47</span></span></div>
+    <h2>領土ランキング（市区町村の数）</h2>
+    <div id="rank"></div>
+    <div id="fav"><label for="favsel">応援する</label><select id="favsel"></select><output id="favout"></output></div>
+    <h2 class="red">脱落</h2>
+    <ol id="outs"><li class="none">まだ脱落はありません</li></ol>
+  </section>
+  <section id="log" role="tabpanel" aria-labelledby="t-log" hidden>
+    <div id="logtop"></div>
+    <button id="lrev" class="main"></button>
+    <h2>都道府県ごとの習熟度</h2>
+    <div id="lkey"></div>
+    <canvas id="lmap" aria-label="習熟度で色分けした日本地図"></canvas>
+    <p class="note" id="lpref"></p>
+    <h2>問題の種類ごとの正答率</h2>
+    <div id="lkind"></div>
+    <h2>間違えたままの問題</h2>
+    <ul id="lweak"></ul>
+    <h2>設定</h2>
+    <div class="row"><label for="lruby">ふりがな</label><input type="checkbox" role="switch" class="sw" id="lruby"></div>
+    <div class="row"><label for="lhard">問題の難しさ</label><select id="lhard"></select></div>
+    <p class="note">「覚えた」は、日をあけて2回以上正解した問題が4問以上あり、間違えたままの問題がない県です。間違えた問題は同じ日にもう一度、正解すると翌日、3日後、7日後の順に復習に出ます。記録はこのブラウザの中だけに残ります。</p>
+    <button id="lclear">記録を消す</button>
+  </section>
+  <section id="rule" role="tabpanel" aria-labelledby="t-rule" hidden>
+    <div id="presets"></div>
+    <div id="rules"></div>
+    <h2 class="auto">対戦の組み方</h2>
+    <div class="row auto"><label for="unit">戦う単位</label><select id="unit"><option value="pref">47都道府県</option><option value="region">8地方</option></select></div>
+    <div class="row auto"><label for="seed">対戦番号</label><input id="seed" inputmode="numeric" maxlength="9"><button id="reseed">番号を変える</button></div>
+    <p class="note auto">ルールは対戦中に変えてもすぐ効きます。単位と対戦番号を変えると最初からになります。同じ番号・同じルールで始めると、同じ展開をもう一度見られます。</p>
+  </section>
+  <section id="odds" role="tabpanel" aria-labelledby="t-odds" hidden>
+    <p class="note">いまのルールで何度も対戦させ、どこが何回優勝したかを数えます。</p>
+    <div class="row"><label for="games">対戦数</label><select id="games"><option>50</option><option selected>200</option><option>1000</option></select><button id="survey" class="main">調べる</button></div>
+    <div id="prog" hidden><i></i><span></span></div>
+    <div id="oddsout"></div>
+  </section>
+  <footer>地図: 「国土数値情報（行政区域データ）」（国土交通省、令和6年1月1日時点、CC BY 4.0）<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2024.html">データの配布元</a>を加工して作成。政令指定都市は区ごと。小笠原村は含みません。海の航路と対戦の展開は独自のもので、国が作成したものではありません。クイズの統計は、農林水産省の作物統計・畜産統計・漁業生産統計などと、気象庁の平年値（1991〜2020年）、国土地理院の面積調、2020年国勢調査（総務省統計局）を加工して使っています。</footer>
+</aside>
+<div id="quiz" role="dialog" aria-labelledby="qq" hidden></div>
+<div id="menu" role="dialog" aria-label="遊び方" hidden></div>
+<script src="map-data.js"></script>
+<script src="sim.js"></script>
+<script src="quiz-data.js"></script>
+<script src="quiz-more.js"></script>
+<script src="quiz-prod.js"></script>
+<script src="quiz-clim.js"></script>
+<script src="quiz-plus.js"></script>
+<script src="quiz-stat.js"></script>
+<script src="quiz.js"></script>
+<script src="sound.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
