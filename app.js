@@ -73,7 +73,7 @@ function repaint() {
   stale = false; dirty = borderDirty = true;
 }
 function home() { view.k = 1; const s = view.base; view.x = (view.w - M.w * s) / 2; view.y = (view.h - M.h * s) / 2; stale = true; $('zfit').hidden = true; }
-function resize() { const r = $('stage').getBoundingClientRect(); if (!r.width || !r.height) return; view.w = r.width; view.h = r.height; view.dpr = Math.min(2, devicePixelRatio || 1); for (const c of [cv, fillC, lineC]) { c.width = Math.round(r.width * view.dpr); c.height = Math.round(r.height * view.dpr); } view.base = Math.min(r.width / M.w, r.height / M.h); cam = null; home(); if (quiz) aim(); }
+function resize() { const r = $('stage').getBoundingClientRect(); if (!r.width || !r.height) return; view.w = r.width; view.h = r.height; view.dpr = Math.min(2, devicePixelRatio || 1); for (const c of [cv, fillC, lineC]) { c.width = Math.round(r.width * view.dpr); c.height = Math.round(r.height * view.dpr); } view.base = Math.min(r.width / M.w, r.height / M.h); cam = null; home(); if (quiz) { backTo = { k: 1, x: view.x, y: view.y }; aim(); } }
 function zoomAt(px, py, f) { cam = null; const k = clamp(view.k * f, 1, 24), g = k / view.k; view.x = px - (px - view.x) * g; view.y = py - (py - view.y) * g; view.k = k; if (k === 1) home(); else hold(); }
 function hold() { const s = scale(), w = M.w * s, h = M.h * s, m = 80; view.x = clamp(view.x, m - w, view.w - m); view.y = clamp(view.y, m - h, view.h - m); stale = true; $('zfit').hidden = view.k === 1; }
 
@@ -96,8 +96,9 @@ function info(p) {                           // 県のいちばん大きいま�
   M.cells.forEach((c, i) => { if (c[1] !== p) return; dim.addPath(shape[i].p); if (seen.has(i)) return; const q = [i]; seen.add(i); let A = 0, X = 0, Y = 0; const b = [1e9, 1e9, -1e9, -1e9]; for (let h = 0; h < q.length; h++) { const d = M.cells[q[h]], e = shape[q[h]].b; A += d[4]; X += d[2] * d[4]; Y += d[3] * d[4]; b[0] = Math.min(b[0], e[0]); b[1] = Math.min(b[1], e[1]); b[2] = Math.max(b[2], e[2]); b[3] = Math.max(b[3], e[3]); for (const j of landNb[q[h]]) if (!seen.has(j) && M.cells[j][1] === p) { seen.add(j); q.push(j); } } if (A > best.A) best = { A, b, x: X / A, y: Y / A }; });
   return infoOf[p] = { ...best, dim };
 }
-let cam = null; const still = matchMedia('(prefers-reduced-motion:reduce)');
-const fit = (b, pad) => { const k = clamp(Math.min(view.w / (b[2] - b[0]), view.h / (b[3] - b[1])) * (1 - pad) / view.base, 1, 24), s = view.base * k; return { k, x: view.w / 2 - (b[0] + b[2]) / 2 * s, y: view.h / 2 - (b[1] + b[3]) / 2 * s }; };
+let cam = null; const still = matchMedia('(prefers-reduced-motion:reduce)'), tall = matchMedia('(min-width:700px) and (max-aspect-ratio:1/1)');
+const under = () => quiz && !$('quiz').hidden && tall.matches ? clamp($('stage').getBoundingClientRect().bottom - $('quiz').getBoundingClientRect().top, 0, view.h * .7) : 0;      // タブレットの縦向きで、クイズの下にかくれる高さ
+const fit = (b, pad) => { const h = view.h - under(), k = clamp(Math.min(view.w / (b[2] - b[0]), h / (b[3] - b[1])) * (1 - pad) / view.base, h / view.h, 24), s = view.base * k; return { k, x: view.w / 2 - (b[0] + b[2]) / 2 * s, y: h / 2 - (b[1] + b[3]) / 2 * s }; };
 function fly(to, ms = 750) { if (still.matches) ms = 1; const c = v => [(view.w / 2 - v.x) / (view.base * v.k), (view.h / 2 - v.y) / (view.base * v.k)]; cam = { k: view.k, c: c(view), k2: to.k, c2: c(to), to, t: performance.now(), ms }; dirty = true; }
 function flying(now) { const u = clamp((now - cam.t) / cam.ms, 0, 1), e = u * u * (3 - 2 * u), k = cam.k * (cam.k2 / cam.k) ** e, g = cam.k === cam.k2 ? e : (k - cam.k) / (cam.k2 - cam.k) * cam.k2 / k; view.k = k; const s = scale(), X = cam.c[0] + (cam.c2[0] - cam.c[0]) * g, Y = cam.c[1] + (cam.c2[1] - cam.c[1]) * g; view.x = view.w / 2 - X * s; view.y = view.h / 2 - Y * s; stale = true; $('zfit').hidden = view.k < 1.001; if (u === 1) cam = null; }
 function aim() {                             // 出題する場所へ寄る。「地図で探す」は答えがばれないよう地方全体を映す
@@ -139,21 +140,27 @@ function draw(now) {
 }
 
 /* ---------- 右側の表示 ---------- */
-let rows = [], RH = 26; const full = t => playing() ? Z.ruby(Z.pref(t)) : esc(sim.teams[t].name);
+let rows = [], RH = 26, RN = 10; const full = t => playing() ? Z.ruby(Z.pref(t)) : esc(sim.teams[t].name);
 const favTeam = () => playing() ? S.me : sim ? sim.teams.findIndex(t => t.name === S.fav) : -1;
 function buildRank() {
-  const h = innerHeight; RH = h < 720 ? 20 : h < 860 ? 23 : 27; const N = Math.min(10, sim.teams.length);
+  const h = innerHeight; RH = Math.max(playing() && mark ? 26 : 0, h < 720 ? 20 : h < 860 ? 23 : 27); const N = Math.min(RN, sim.teams.length);
   $('rank').style.height = N * RH + 'px';
   $('rank').innerHTML = sim.teams.map((t, i) => `<div class="rk" style="height:${RH}px;opacity:0"><span></span><i class="c" style="background:${css(color[i])}"></i><span>${full(i)}</span><span class="bar"><u style="background:${css(color[i])}"></u><span></span></span></div>`).join('');
   rows = [...$('rank').children].map(e => ({ e, no: e.children[0], u: e.querySelector('u'), n: e.querySelector('.bar span'), last: '' }));
   $('favsel').innerHTML = '<option value="">選ぶ</option>' + sim.teams.map(t => `<option>${esc(t.name)}</option>`).join(''); $('favsel').value = favTeam() >= 0 ? S.fav : '';
   $('total').textContent = sim.teams.length; $('unitname').textContent = sim.unit === 'region' ? '8地方' : '47都道府県';
 }
+// 順位の行数を、パネルの高さに合わせる(3〜10行)。脱落の一覧は、入る高さがあるときだけ出す
+function fitRank() {
+  const w = $('war'), k = $('rank'), f = $('fav'), h = w.clientHeight; if (!h) return; let n = 10, tight = false;
+  if (getComputedStyle(w).overflowY === 'hidden') { w.classList.remove('tight'); const room = h - (k.getBoundingClientRect().top - w.getBoundingClientRect().top), out = $('outs').previousElementSibling, side = out.offsetLeft > k.offsetLeft + 20, need = side ? 0 : (f.offsetHeight ? f.offsetHeight + 8 : 0) + 100; n = Math.floor((room - need) / RH); if (n < 5 && need) { tight = !f.offsetHeight; n = Math.floor((room - (tight ? 0 : f.offsetHeight + 8)) / RH); } n = clamp(n, 3, 10); }
+  $('war').classList.toggle('tight', tight); if (n !== RN) { RN = n; rows.forEach(r => { r.last = ''; }); panel(); }
+}
 let outKey = '';
 function panel() {
-  const rk = sim.ranking(), top = Math.max(1, sim.count[rk[0]]), pos = new Map(rk.map((t, i) => [t, i]));
-  rows.forEach((r, t) => { const p = pos.has(t) ? pos.get(t) : 99, on = p < 10, k = on ? p + '/' + sim.count[t] + '/' + top : 'x'; if (k === r.last) return; r.last = k; r.e.style.transform = `translateY(${Math.min(p, 10) * RH}px)`; r.e.style.opacity = on ? 1 : 0; r.e.setAttribute('aria-hidden', !on); if (on) { r.no.textContent = p + 1; r.u.style.width = sim.count[t] / top * 62 + '%'; r.n.textContent = sim.count[t]; } });
-  $('alive').textContent = sim.alive; $('rank').style.height = Math.min(10, sim.alive) * RH + 'px';
+  const rk = sim.ranking(), top = Math.max(1, sim.count[rk[0]]), pos = new Map(rk.map((t, i) => [t, i])), mine = playing() ? pos.get(S.me) ?? -1 : -1;
+  rows.forEach((r, t) => { const p = pos.has(t) ? pos.get(t) : 99, y = mine >= RN ? (t === S.me ? RN - 1 : p === RN - 1 ? 99 : p) : p, on = y < RN, k = on ? y + ':' + p + '/' + sim.count[t] + '/' + top : 'x'; if (k === r.last) return; r.last = k; r.e.style.transform = `translateY(${Math.min(y, RN) * RH}px)`; r.e.style.opacity = on ? 1 : 0; r.e.setAttribute('aria-hidden', !on); if (on) { r.no.textContent = p + 1; r.u.style.width = sim.count[t] / top * 62 + '%'; r.n.textContent = sim.count[t]; } });
+  $('alive').textContent = sim.alive; $('rank').style.height = Math.min(RN, sim.alive) * RH + 'px';
   showMe(); const k = sim.out.length + ':' + (sim.out[0]?.team ?? '') + ':' + sim.winner;
   if (k !== outKey) { outKey = k; $('outs').innerHTML = sim.out.length ? sim.out.map(o => `<li><span>${o.rank}位</span><i class="c" style="background:${css(color[o.team])}"></i><span>${full(o.team)}</span><small>${o.by < 0 ? '領土数で判定' : esc(sim.teams[o.by].name) + (o.why === 'capital' ? 'に県庁を落とされた' : 'が撃破')}</small></li>`).join('') : '<li class="none">まだ脱落はありません</li>'; }
   const f = favTeam(); $('favout').textContent = f < 0 ? '' : pos.has(f) ? (sim.winner === f ? '優勝！' : `現在${pos.get(f) + 1}位（${sim.count[f]}市区町村）`) : `${sim.out.find(o => o.team === f)?.rank}位で脱落`;
@@ -178,10 +185,10 @@ function music() { if (snd) { snd.level = sim.alive <= 2 ? 2 : sim.alive <= 10 &
 
 /* ---------- 進行 ---------- */
 const BASE = 27;                             // 1倍のときの1秒あたりの戦闘数(標準ルールで約12分)
-let acc = 0, last = 0, calm = 0, freeze = 0, hits = new Set(), ended = false, epoch = 0, fast = false;
+let acc = 0, last = 0, calm = 0, freeze = 0, hits = new Set(), ended = false, epoch = 0, fast = false, wide = false;
 function reset() {
   epoch++; quiz = null; cam = null; $('quiz').hidden = true; setVol(); P = playing() ? { gauge: 1, asked: 0, right: 0, rev: 0, down: false, log: [], prefs: [], keys: [] } : null; running = started = ended = fast = false; acc = calm = freeze = 0; hits = new Set(); flashes = []; dying = []; labels = new Map(); outKey = ''; clearFx();
-  sim = new Sim(M, { seed: +$('seed').value || 1, unit: playing() ? 'pref' : S.unit, rules: liveRules() }); color = palette(sim); buildRank(); placeLabels(); panel(); stale = true; music(); buttons();
+  sim = new Sim(M, { seed: +$('seed').value || 1, unit: playing() ? 'pref' : S.unit, rules: liveRules() }); color = palette(sim); buildRank(); placeLabels(); panel(); fitRank(); stale = true; music(); buttons();
 }
 function buttons() { $('play').textContent = ended || sim.winner >= 0 ? 'もう一度対戦' : running ? '一時停止' : started ? '再開' : '対戦開始'; $('skip').disabled = fast || sim.winner >= 0; $('again').disabled = !started; }
 function start() {
@@ -224,9 +231,9 @@ function finish() {                          // 一瞬の静けさ → 優勝
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000 || 0); last = now;
   if (cam) flying(now);
-  if (P?.down && running && !quiz && now >= freeze) { P.down = false; askRevive(); }
+  if (P?.down && running && !quiz && !wide && now >= freeze) { P.down = false; askRevive(); }
   if (fast && sim.winner < 0) { const e = performance.now(); let ev; while (performance.now() - e < 14 && sim.winner < 0) ev = sim.step(); stale = true; borderDirty = true; if (sim.winner >= 0) { finish(); } }
-  else if (running && !quiz && !menuOpen && sim.winner < 0 && now >= freeze) {
+  else if (running && !quiz && !menuOpen && !wide && sim.winner < 0 && now >= freeze) {
     calm += dt * S.speed; const boost = 1 + Math.max(0, (calm - 75) / 25) ** 2;      // 膠着が続いたら少しずつ加速する
     acc = Math.min(acc + dt * BASE * S.speed * boost, 40000); const e = performance.now();
     while (acc >= 1 && sim.winner < 0) { acc--; const ev = sim.step(); if (!ev) break; if (P) track(ev); handle(ev, now, false); if (now < freeze) { acc = 0; break; } if (performance.now() - e > 12) { acc = Math.min(acc, 1); break; } }
@@ -247,7 +254,10 @@ $('speed').onchange = e => { S.speed = +e.target.value; save(); };
 for (const k of ['bgm', 'se']) { $(k).checked = S[k]; $(k).onchange = e => { S[k] = e.target.checked; setVol(); save(); }; }
 $('vol').value = S.vol; $('vol').oninput = e => { S.vol = +e.target.value; setVol(); save(); };
 $('favsel').onchange = e => { S.fav = e.target.value; dirty = true; panel(); save(); };
-const TABS = ['war', 'log', 'rule', 'odds'], shown = () => TABS.filter(t => !$('t-' + t).hidden), tab = k => { TABS.forEach(t => { $(t).hidden = t !== k; $('t-' + t).setAttribute('aria-selected', t === k); $('t-' + t).tabIndex = t === k ? 0 : -1; }); if (k === 'log') drawLog(); };
+const TABS = ['war', 'log', 'rule', 'odds'], shown = () => TABS.filter(t => !$('t-' + t).hidden), tab = k => { TABS.forEach(t => { $(t).hidden = t !== k; $('t-' + t).setAttribute('aria-selected', t === k); $('t-' + t).tabIndex = t === k ? 0 : -1; }); document.body.classList.toggle('sheet', k !== 'war'); sheetCheck(); if (k === 'log') drawLog(); };
+// タブレットでは、戦況のほかのタブを画面いっぱいに開き、その間は対戦を止める(「とじる」が見えていれば画面いっぱい)
+function sheetCheck() { wide = document.body.classList.contains('sheet') && getComputedStyle($('sclose')).display !== 'none'; }
+$('sclose').onclick = () => { tab('war'); $('t-war').focus({ preventScroll: true }); }; addEventListener('keydown', e => { if (e.key === 'Escape' && wide && !quiz && !menuOpen) $('sclose').click(); });
 TABS.forEach(t => { $('t-' + t).onclick = () => tab(t); $('t-' + t).onkeydown = e => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d) { const T = shown(), n = T[(T.indexOf(t) + d + T.length) % T.length]; tab(n); $('t-' + n).focus(); } }; });
 addEventListener('keydown', e => { if (e.code === 'Space' && !quiz && !menuOpen && !/INPUT|SELECT|BUTTON|A/.test(e.target.tagName)) { e.preventDefault(); $('play').click(); } });
 
@@ -274,7 +284,7 @@ $('survey').onclick = () => {
 };
 
 /* 地図の拡大・移動・名前の表示 */
-const ptr = new Map(); let pinch = 0, moved = 0;
+const ptr = new Map(); let pinch = 0, moved = 0, tipT = 0;      // 指やペンで押した名前は3秒で消す
 const at = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 function hitCell(x, y) { const s = scale(), wx = (x - view.x) / s, wy = (y - view.y) / s; let hit = -1; cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); for (let i = 0; i < shape.length; i++) { const b = shape[i].b; if (wx >= b[0] && wx <= b[2] && wy >= b[1] && wy <= b[3] && cx.isPointInPath(shape[i].p, wx, wy)) { hit = i; break; } } cx.restore(); return hit; }
 function tip(x, y) { const hit = quiz && !quiz.done ? -1 : hitCell(x, y), t = $('tip'); if (hit < 0) { t.hidden = true; return; } const c = M.cells[hit], o = sim.owner[hit], h = sim.home[hit]; t.innerHTML = `<b>${esc(c[0])}</b>${esc(M.prefs[c[1]])}${o === h ? '' : `<br>いまは${name(o)}の領土`}`; t.hidden = false; t.style.left = clamp(x + 16, 4, view.w - t.offsetWidth - 4) + 'px'; t.style.top = clamp(y - t.offsetHeight - 10, 4, view.h - t.offsetHeight - 4) + 'px'; }
@@ -282,8 +292,8 @@ cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); ptr.set(e.pointerId
 cv.onpointermove = e => { const p = at(e), q = ptr.get(e.pointerId); if (!q) { if (e.pointerType === 'mouse') tip(...p); return; } moved += Math.hypot(p[0] - q[0], p[1] - q[1]);
   if (ptr.size === 1) { if (moved > 4) { $('tip').hidden = true; if (view.k > 1) { cam = null; cv.classList.add('drag'); view.x += p[0] - q[0]; view.y += p[1] - q[1]; hold(); } else if (e.pointerType === 'touch') scrollBy(0, q[1] - p[1]); } ptr.set(e.pointerId, p); }
   else { ptr.set(e.pointerId, p); const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoomAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, d / pinch); pinch = d; } };
-cv.onpointerup = cv.onpointercancel = e => { if (moved < 5 && e.type === 'pointerup') quiz?.mode === 'map' && !quiz.done ? tapMap(...at(e)) : tip(...at(e)); ptr.delete(e.pointerId); pinch = 0; cv.classList.remove('drag'); };
-cv.onpointerleave = () => { if (!ptr.size) $('tip').hidden = true; };
+cv.onpointerup = cv.onpointercancel = e => { if (moved < (e.pointerType === 'mouse' ? 5 : 14) && e.type === 'pointerup') quiz?.mode === 'map' && !quiz.done ? tapMap(...at(e)) : (tip(...at(e)), clearTimeout(tipT), e.pointerType !== 'mouse' && (tipT = setTimeout(() => { $('tip').hidden = true; }, 3000))); ptr.delete(e.pointerId); pinch = 0; cv.classList.remove('drag'); };
+cv.onpointerleave = e => { if (!ptr.size && e.pointerType === 'mouse') $('tip').hidden = true; };
 cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(...at(e), Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0022))); }, { passive: false });
 $('zin').onclick = () => zoomAt(view.w / 2, view.h / 2, 1.7); $('zout').onclick = () => zoomAt(view.w / 2, view.h / 2, 1 / 1.7); $('zfit').onclick = () => { cam = null; home(); };
 
@@ -312,7 +322,7 @@ function spot() {                            // いま戦っている境目か�
 }
 function ask(it, o) {                        // o: {type, cell, guard, next}
   if (!quiz) backTo = cam ? cam.to : { k: view.k, x: view.x, y: view.y };
-  quiz = { ...Z.make(it), cell: -1, miss: -1, done: false, t: performance.now(), ...o }; clearFx(); $('tip').hidden = true; setVol(); if (innerWidth <= 820) scrollTo(0, 0); play('quizIn'); aim(); sheet(); showMe();
+  quiz = { ...Z.make(it), cell: -1, miss: -1, done: false, t: performance.now(), ...o }; clearFx(); $('tip').hidden = true; setVol(); if (innerWidth <= 820) scrollTo(0, 0); play('quizIn'); sheet(); aim(); showMe();
 }
 $('ask').onclick = () => { if (!P || quiz || P.gauge < 1 || !sim.count[S.me] || sim.winner >= 0) return; audio(); const s = spot(); if (!s) return; P.gauge--; const it = choose(s.p, { hard: S.hard, avoid: P.keys.slice(-6) }); P.prefs.push(s.p); P.keys.push(it.key); ask(it, { type: 'battle', ...s }); };
 function askRevive() {
@@ -328,16 +338,17 @@ function drawPad(c, pad, model) {            // 書いた字を描く。model: �
   g.strokeStyle = '#d8cda9'; g.lineWidth = Math.max(1, w / 260); g.setLineDash([w / 50, w / 50]); g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, w); g.moveTo(0, w / 2); g.lineTo(w, w / 2); g.stroke(); g.setLineDash([]);
   if (model) line(Kaku.line(pad.ch), i => pad.r?.why === 'lost' && pad.r.bad.includes(i) ? '#e5533d99' : '#5aa9e677', .055); line(pad.S, () => '#1a1a1a', .024);
 }
+let penAt = -1e9;                            // ペンで書いた時刻。そのあと20秒は、画面に置いた手のひらを線にしないよう、指を受けつけない
 function writer() {
   const q = quiz, A = q.pads ||= [...M.prefs[q.p]].map(ch => ({ ch, S: [], r: null })); q.at ??= 0; q.tries ??= 0;
   $('qa').className = 'pad'; $('qa').innerHTML = `<div class="chips">${A.map((_, i) => `<button data-c="${i}" aria-label="${i + 1}文字目"><canvas></canvas><b></b></button>`).join('')}</div><p class="why" role="status"></p><canvas id="qpad" aria-label="漢字を書く枠"></canvas><div class="tools"><button data-t="undo"><span>${rb('1{画|かく}もどす')}</span></button><button data-t="wipe"><span>${rb('{消|け}す')}</span></button><button data-t="go" class="main"></button></div><button id="qshow"><span>${rb('{紙|かみ}に{書|か}いて、{答|こた}えを{見|み}る')}</span></button>`;
-  const c = $('qpad'), mini = [...$('qa').querySelectorAll('.chips button')], [undo, wipe, go] = $('qa').querySelectorAll('.tools button'); let now = null, id = -1;
+  const c = $('qpad'), mini = [...$('qa').querySelectorAll('.chips button')], [undo, wipe, go] = $('qa').querySelectorAll('.tools button'); let now = null, id = -1, by = '';
   const empty = () => { for (let k = 1; k <= A.length; k++) { const i = (q.at + k) % A.length; if (!A[i].S.length) return i; } return -1; };
   const show = all => { const a = A[q.at]; drawPad(c, a); if (all) A.forEach((x, i) => { const m = mini[i]; drawPad(m.firstChild, x); m.className = (i === q.at ? 'on ' : '') + (x.r ? x.r.ok ? 'ok' : 'ng' : ''); m.lastChild.textContent = x.r ? x.r.ok ? '○' : '×' : ''; }); if (all) { $('qa').querySelector('.why').innerHTML = rb(a.r ? a.r.ok ? 'この{字|じ}は{正解|せいかい}！' : whyText(a.r) + `。あと${TRY - q.tries}{回|かい}` : `${q.at + 1}{文字目|もじめ}`); undo.disabled = wipe.disabled = !a.S.length; go.innerHTML = `<span>${rb(empty() >= 0 ? '{次|つぎ}の{字|じ}' : '{採点|さいてん}する')}</span>`; go.disabled = !a.S.length || A.every(x => x.r); } };
   const at = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
-  c.onpointerdown = e => { if (now || e.button) return; e.preventDefault(); try { c.setPointerCapture(e.pointerId); } catch { } id = e.pointerId; now = at(e); A[q.at].S.push(now); A[q.at].r = null; show(); };
+  c.onpointerdown = e => { e.preventDefault(); if (e.pointerType === 'pen') { penAt = performance.now(); if (now && by === 'touch') { A[q.at].S.pop(); now = null; } } else if (e.pointerType === 'touch' && performance.now() - penAt < 2e4) return; if (now || e.button) return; by = e.pointerType; try { c.setPointerCapture(e.pointerId); } catch { } id = e.pointerId; now = at(e); A[q.at].S.push(now); A[q.at].r = null; show(); };
   c.onpointermove = e => { if (!now || e.pointerId !== id) return; const L = e.getCoalescedEvents?.() || []; for (const x of L.length ? L : [e]) now.push(...at(x)); show(); };
-  c.onpointerup = c.onpointercancel = e => { if (!now || e.pointerId !== id) return; if (Kaku.len(now) < .012) A[q.at].S.pop(); now = null; show(true); };      // 押しただけの点は数えない
+  c.onpointerup = c.onpointercancel = e => { if (!now || e.pointerId !== id) return; if (Kaku.len(now) < .012) A[q.at].S.pop(); now = null; if (by === 'pen') penAt = performance.now(); show(true); };      // 押しただけの点は数えない
   q.pad = k => {
     const a = A[q.at]; if (k === 'undo') { a.S.pop(); a.r = null; } if (k === 'wipe') { a.S = []; a.r = null; }
     if (k === 'go') { const n = empty(); if (n >= 0) q.at = n; else { for (const x of A) x.r ||= Kaku.judge(x.ch, x.S); const bad = A.findIndex(x => !x.r.ok); if (bad < 0) return settle(true); q.tries++; if (q.tries >= TRY) return compare(); q.at = bad; play('wrong'); } }
@@ -373,7 +384,7 @@ function settle(ok) {
   if (q.mode === 'choice') [...$('qa').children].forEach((e, i) => { e.disabled = true; e.classList.toggle('yes', !!q.opts[i].ok); e.classList.toggle('no', q.pick === q.opts[i] && !q.opts[i].ok); }); else { const A = q.pads?.some(x => x.S.length) ? q.pads : null; $('qa').className = ''; $('qa').innerHTML = `<p class="kanji">${rb(Z.pref(q.p))}</p>${A ? models(A) : ''}`; if (A) drawModels(A); }
   $('qpass').hidden = true; $('quiz').querySelector('.qs').hidden = true; $('qr').className = ok ? 'ok' : 'ng'; const map = q.miss >= 0 && q.mode === 'map' ? `えらんだのは${Z.pref(q.miss)}。` : '';
   $('qr').innerHTML = `<b>${rb(ok ? '{正解|せいかい}！' : 'ざんねん')}</b><p>${rb(map + q.exp + (q.pick?.note || ''))}</p>${msg ? `<p class="gain">${rb(msg)}</p>` : ''}<button class="main" id="qnext">${rb(q.type === 'review' && !q.last ? '{次|つぎ}へ' : 'つづける')}</button>`;
-  $('quiz').querySelector('.qk').innerHTML = `<i></i><span>${rb('{金色|きんいろ}の{線|せん}は、もともとの{県|けん}の{境目|さかいめ}')}</span>`; $('quiz').classList.remove('mapmode'); $('qnext').onclick = next; $('qnext').focus({ preventScroll: true }); $('qnext').scrollIntoView({ block: 'nearest' }); dirty = true; if (q.mode === 'map') aim(); if (!$('log').hidden) drawLog();
+  $('quiz').querySelector('.qk').innerHTML = `<i></i><span>${rb('{金色|きんいろ}の{線|せん}は、もともとの{県|けん}の{境目|さかいめ}')}</span>`; $('quiz').classList.remove('mapmode'); $('quiz').classList.add('done'); $('qnext').onclick = next; $('qnext').focus({ preventScroll: true }); $('qnext').scrollIntoView({ block: 'nearest' }); dirty = true; if (q.mode === 'map' || tall.matches) aim(); if (!$('log').hidden) drawLog();
 }
 function next() {
   const q = quiz; if (q.type === 'review') { if (q.next()) return; } else if (q.type === 'revive' && !q.ok && P.rev < LIVES) return askRevive();
@@ -385,7 +396,7 @@ function result() {
   const w = sim.winner === S.me, r = w ? 1 : sim.out.find(o => o.team === S.me)?.rank; return rb((w ? 'おめでとう！' : `${Z.pref(S.me)}は${r}{位|い}`) + (P.asked ? ` クイズは${P.asked}{問中|もんちゅう}${P.right}{問|もん}{正解|せいかい}` : ''));
 }
 function review() {                          // 復習: 対戦を止めて、期限の来た問題を10問まで
-  const now = Date.now(), Q = Z.due(now).slice(0, 10).map(k => Z.byKey.get(k)); if (!Q.length || quiz) return; audio(); closeMenu(); let i = 0, hit = 0; const again = new Set();
+  const now = Date.now(), Q = Z.due(now).slice(0, 10).map(k => Z.byKey.get(k)); if (!Q.length || quiz) return; audio(); closeMenu(); if (wide) tab('war'); let i = 0, hit = 0; const again = new Set();
   const go = () => ask(Q[i], { type: 'review', no: i + 1, of: Q.length, last: i === Q.length - 1, hit: ok => { if (ok) hit++; else if (!again.has(Q[i].key)) { again.add(Q[i].key); Q.push(Q[i]); quiz.last = false; } }, next: () => { if (++i < Q.length) { go(); return true; } $('quiz').innerHTML = `<div class="qh"><h2>${rb('{復習|ふくしゅう}おわり！')}</h2></div><p class="qq">${rb(`${Q.length}{問中|もんちゅう}${hit}{問|もん}{正解|せいかい}`)}</p><button class="main" id="qnext">とじる</button>`; quiz.next = () => false; $('qnext').onclick = next; $('qnext').focus(); return true; } }); go();
 }
 
@@ -424,9 +435,9 @@ function drawLog() {
   const k = paintMap($('lmap'), p => LC[st[p]]); if (k && logPref >= 0) { const [g, s, d] = k; g.strokeStyle = '#fff'; g.lineWidth = 3 * d / s; g.stroke(prefArcs[logPref]); }
   $('lpref').innerHTML = logPref < 0 ? '地図の県を押すと、問題ごとの記録が出ます。' : `<b>${esc(M.prefs[logPref])}（${LN[st[logPref]]}）</b><br>` + Z.items[logPref].map(i => { const r = Z.rec(i.key); return `${esc(Z.label(i))} ${r ? `${r.n}問中${r.ok}問` : 'まだ'}`; }).join('、');
   const C = Object.keys(clears).map(Number).sort((a, b) => a - b), day = t => t ? new Date(t).toLocaleDateString('ja-JP') : ''; $('ctop').innerHTML = `<b>${C.length}</b> / 47${C.length === 47 ? '　全国制覇！' : ''}`; paintMap($('cmap'), p => clears[p] ? '#ffd34d' : LC[0]);
-  $('clist').innerHTML = C.length ? C.map(p => `<li><b>♛ ${esc(M.prefs[p])}</b><small>${clears[p].n}回${clears[p].first ? `（初めて ${day(clears[p].first)}）` : ''}</small></li>`).join('') : '<li>まだありません。県を選んで優勝すると、ここに残ります</li>';
+  $('clist').className = C.length > 12 ? 'many' : ''; $('clist').innerHTML = C.length ? C.map(p => `<li><b>♛ ${esc(M.prefs[p])}</b><small>${clears[p].n}回${clears[p].first ? `（初めて ${day(clears[p].first)}）` : ''}</small></li>`).join('') : '<li>まだありません。県を選んで優勝すると、ここに残ります</li>';
   $('lkind').innerHTML = Object.entries(Z.KINDS).map(([k, [t]]) => `<div class="od"><span></span><i></i><span>${t}</span><span class="lb"><u style="width:${K[k] ? K[k][0] / K[k][1] * 60 : 0}%"></u>${K[k] ? pc(...K[k]) : 'まだ'}</span><span>${K[k] ? K[k][1] + '問' : ''}</span></div>`).join('');
-  $('lweak').innerHTML = weak.length ? weak.slice(0, 15).map(([i, r]) => `<li><b>${esc(M.prefs[i.p])}</b> ${esc(Z.label(i))}<small>${r.n}問中${r.ok}問正解</small></li>`).join('') : '<li>最後に間違えたままの問題はありません</li>';
+  $('lwn').textContent = weak.length ? `（${weak.length}問）` : ''; $('lweak').innerHTML = weak.length ? weak.slice(0, 15).map(([i, r]) => `<li><b>${esc(M.prefs[i.p])}</b> ${esc(Z.label(i))}<small>${r.n}問中${r.ok}問正解</small></li>`).join('') : '<li>最後に間違えたままの問題はありません</li>';
 }
 $('lmap').onclick = e => { const r = $('lmap').getBoundingClientRect(), x = (e.clientX - r.left) / r.width * M.w, y = (e.clientY - r.top) / r.height * M.h; cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); const i = shape.findIndex(s => cx.isPointInPath(s.p, x, y)); cx.restore(); logPref = i < 0 ? -1 : M.cells[i][1]; drawLog(); };
 $('lrev').onclick = review; $('lruby').checked = S.ruby; $('lruby').onchange = e => { S.ruby = e.target.checked; document.body.classList.toggle('noruby', !S.ruby); save(); }; $('lhard').innerHTML = HARD.slice(1).map((h, i) => `<option value="${i + 1}">${Z.plain(h[0])}</option>`).join(''); $('lhard').onchange = e => setHard(+e.target.value); $('lv').onchange = e => setHard(+e.target.value); setHard(S.hard);
@@ -434,7 +445,7 @@ $('lclear').onclick = () => { if (!sure) { sure = true; $('lclear').textContent 
 new ResizeObserver(() => { if (!$('log').hidden) drawLog(); }).observe($('lmap'));
 
 newSeed(); drawRules(); setMode('auto'); resize(); menu('mode');
-new ResizeObserver(() => { resize(); }).observe($('stage')); addEventListener('resize', () => { buildRank(); outKey = ''; panel(); });
+new ResizeObserver(() => { resize(); }).observe($('stage')); new ResizeObserver(fitRank).observe($('war')); addEventListener('resize', () => { sheetCheck(); buildRank(); outKey = ''; panel(); fitRank(); });
 document.fonts?.load('20px MPBlack', '東京').then(() => { dirty = true; }); document.fonts?.load('20px Reggae', '優勝');
 addEventListener('visibilitychange', () => { if (snd) document.hidden ? snd.c.suspend() : snd.c.resume(); });
 requestAnimationFrame(frame);
