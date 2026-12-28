@@ -31,5 +31,14 @@ if (!isMainThread) { for (const i of workerData) test(...CASES[i]); }
 else {
   const A = new Sim(MAP, { seed: 5 }), B = new Sim(MAP, { seed: 5 }); A.run(); B.run();
   if (A.winner !== B.winner || A.battles !== B.battles) throw new Error('同じ番号で結果が変わる');
+  // 途中保存: どこで保存しても、保存しなかったときと同じ展開で終わる。こわれた記録は受けつけない
+  const full = JSON.parse(JSON.stringify(DEFAULT_RULES)); for (const k in full) full[k].on = true; let saves = 0;
+  for (const rules of [DEFAULT_RULES, full]) for (const at of [0, 1, 137, 5000, 12000, 18000]) for (const seed of [5, 7919]) {
+    const S = new Sim(MAP, { seed, rules }); for (let i = 0; i < at; i++) S.step(); if (S.winner < 0 && at > 200) { S.boost(12, S.edgesOf(12)[0]?.[1] ?? 0, 9, .3); if (!S.count[12]) S.revive(12, S.reviveSize(), .45, 800); }
+    const d = JSON.parse(JSON.stringify(S.dump())), R = new Sim(MAP, { seed: 1, rules }); if (!R.load(d)) throw new Error('保存した対戦を読めない'); S.run(); R.run(); saves++;
+    if (S.winner !== R.winner || S.battles !== R.battles || JSON.stringify(S.out) !== JSON.stringify(R.out) || S.owner.join() !== R.owner.join()) throw new Error('続きの展開がちがう');
+    const E = new Sim(MAP, { seed: 9, rules }); for (const bad of [null, {}, { ...d, owner: d.owner.slice(1) }, { ...d, owner: d.owner.map(() => 99) }, { ...d, morale: [NaN] }, { ...d, out: [{ team: 3, by: 0, rank: 9 }] }, { ...d, winner: 60 }]) if (E.load(bad) || E.battles) throw new Error('こわれた記録を読んだ');
+  }
+  console.log(`途中保存 ${saves}通り 一致`);
   const N = 8; for (let k = 0; k < N; k++) new Worker(new URL(import.meta.url), { workerData: CASES.map((_, i) => i).filter(i => i % N === k) }).on('error', e => { console.error(e); process.exitCode = 1; });
 }

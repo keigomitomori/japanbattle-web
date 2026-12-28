@@ -25,7 +25,7 @@
 <main id="stage" aria-label="対戦地図">
   <canvas id="map"></canvas>
   <div id="tip" hidden></div>
-  <div id="zoom"><button class="fs" hidden>全画面</button><button id="zin" aria-label="地図を拡大">＋</button><button id="zout" aria-label="地図を縮小">−</button><button id="zfit" hidden>全体に戻す</button></div>
+  <div id="zoom"><button class="fs" hidden>全画面</button><button id="zin" aria-label="地図を拡大">＋</button><button id="zout" aria-label="地図を縮小">−</button><button id="zfit" hidden><ruby>全体<rt>ぜんたい</rt></ruby>に<ruby>戻<rt>もど</rt></ruby>す</button></div>
   <div id="banner" role="status"></div>
   <div id="card" role="status"></div>
   <div id="cover"></div>
@@ -36,14 +36,14 @@
     <p>隣り合う市区町村を奪い合い、最後まで残るのはどこか。</p>
   </header>
   <div id="controls">
-    <button id="play" class="main">対戦開始</button>
-    <button id="again">最初から</button>
+    <button id="play" class="main"><ruby>対戦開始<rt>たいせんかいし</rt></ruby></button>
+    <button id="again"><ruby>最初<rt>さいしょ</rt></ruby>から</button>
     <button id="skip">結果まで進める</button>
-    <button id="mode">遊び方を選ぶ</button>
-    <fieldset id="speed" aria-label="速さ"><span class="lg">速さ</span></fieldset>
-    <fieldset id="sound" aria-label="音"><span class="lg">音</span>
-      <label><input type="checkbox" id="bgm" checked>BGM</label>
-      <label><input type="checkbox" id="se" checked>効果音</label>
+    <button id="mode"><ruby>遊<rt>あそ</rt></ruby>び<ruby>方<rt>かた</rt></ruby>を<ruby>選<rt>えら</rt></ruby>ぶ</button>
+    <fieldset id="speed" aria-label="速さ"><span class="lg"><ruby>速<rt>はや</rt></ruby>さ</span></fieldset>
+    <fieldset id="sound" aria-label="音"><span class="lg"><ruby>音<rt>おと</rt></ruby></span>
+      <label><input type="checkbox" id="bgm" checked><span>BGM</span></label>
+      <label><input type="checkbox" id="se" checked><span><ruby>効果音<rt>こうかおん</rt></ruby></span></label>
       <input type="range" id="vol" min="0" max="100" value="60" aria-label="音量">
     </fieldset>
   </div>
@@ -53,10 +53,10 @@
     <div id="morale"><span id="mlabel"></span><span class="bar" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><b id="mword"></b></div>
     <span id="pinch"></span>
     <button id="ask" class="main"></button>
-    <fieldset id="lv" aria-label="難しさ"></fieldset>
+    <fieldset id="lv" aria-label="問題の学年と難しさ"></fieldset>
   </div>
   <div id="tabs" role="tablist">
-    <button role="tab" id="t-war" aria-controls="war" aria-selected="true">戦況</button>
+    <button role="tab" id="t-war" aria-controls="war" aria-selected="true"><ruby>戦況<rt>せんきょう</rt></ruby></button>
     <button role="tab" id="t-log" aria-controls="log" aria-selected="false" hidden>きろく</button>
     <button role="tab" id="t-rule" aria-controls="rule" aria-selected="false">ルール</button>
     <button role="tab" id="t-odds" aria-controls="odds" aria-selected="false">勝率を調べる</button>
@@ -66,7 +66,6 @@
     <div id="left">残り <strong id="alive">47</strong> <span>/ <span id="total">47</span></span></div>
     <h2>領土ランキング（市区町村の数）</h2>
     <div id="rank"></div>
-    <div id="fav"><label for="favsel">応援する</label><select id="favsel"></select><output id="favout"></output></div>
     <h2 class="red">脱落</h2>
     <ol id="outs"><li class="none">まだ脱落はありません</li></ol>
   </section>
@@ -87,6 +86,7 @@
     <ul id="lweak"></ul>
     <h2>設定</h2>
     <div class="row"><label for="lruby">ふりがな</label><input type="checkbox" role="switch" class="sw" id="lruby"></div>
+    <div class="row"><label for="lgrade">問題の学年</label><select id="lgrade"></select></div>
     <div class="row"><label for="lhard">問題の難しさ</label><select id="lhard"></select></div>
     <p class="note">「覚えた」は、日をあけて2回以上正解した問題が4問以上あり、間違えたままの問題がない県です。間違えた問題は同じ日にもう一度、正解すると翌日、3日後、7日後の順に復習に出ます。記録はこのブラウザの中だけに残ります。「記録を消す」を押すと、クリアした都道府県の記録も消えます。</p>
     <button id="lclear">記録を消す</button>

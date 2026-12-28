@@ -24,8 +24,9 @@ const PRESETS = [
 
 /* ---------- 保存(この端末だけ) ---------- */
 let saved = {}; try { saved = JSON.parse(localStorage.getItem('todofuken-battle') || '{}'); } catch { }
-const S = { rules: clone(DEFAULT_RULES), unit: saved.unit === 'region' ? 'region' : 'pref', speed: [1, 3, 10, 50].includes(saved.speed) ? saved.speed : 3, bgm: saved.bgm !== false, se: saved.se !== false, vol: Number.isFinite(saved.vol) ? clamp(saved.vol, 0, 100) : 60, fav: String(saved.fav || ''), me: Number.isInteger(saved.me) && M.prefs[saved.me] ? saved.me : -1, ruby: saved.ruby !== false, hard: [1, 2, 3].includes(saved.hard) && (saved.hv || saved.hard !== 2) ? saved.hard : 1, hv: 1 };      // hv: 初期設定が「むずかしい」だったころの保存と見分ける印。印のない「むずかしい」は「ふつう」にする
-const HARD = [, ['ふつう', '{基本|きほん}が{中心|ちゅうしん}。むずかしい{問題|もんだい}も{少|すこ}し'], ['むずかしい', '{地形|ちけい}・{工業|こうぎょう}・{農産物|のうさんぶつ}が{中心|ちゅうしん}。{最難関|さいなんかん}も{少|すこ}し'], ['{最難関|さいなんかん}', '{理由|りゆう}・{雨温図|うおんず}・{表|ひょう}・{人物|じんぶつ}が{半分|はんぶん}くらい']];
+const S = { rules: clone(DEFAULT_RULES), unit: saved.unit === 'region' ? 'region' : 'pref', speed: [1, 3, 10, 50].includes(saved.speed) ? saved.speed : 3, bgm: saved.bgm !== false, se: saved.se !== false, vol: Number.isFinite(saved.vol) ? clamp(saved.vol, 0, 100) : 60, me: Number.isInteger(saved.me) && M.prefs[saved.me] ? saved.me : -1, ruby: saved.ruby !== false, hard: [1, 2, 3].includes(saved.hard) && (saved.hv || saved.hard !== 2) ? saved.hard : 1, hv: 1, grade: [4, 5, 6].includes(saved.grade) ? saved.grade : 4 };      // hv: 初期設定が「むずかしい」だったころの保存と見分ける印。印のない「むずかしい」は「ふつう」にする
+const HARD = [, ['ふつう', '{基本|きほん}が{中心|ちゅうしん}。むずかしい{問題|もんだい}も{少|すこ}し'], ['むずかしい', 'むずかしい{問題|もんだい}が{中心|ちゅうしん}。{最難関|さいなんかん}も{少|すこ}し'], ['{最難関|さいなんかん}', 'むずかしい{問題|もんだい}と{最難関|さいなんかん}が{半分|はんぶん}ずつ']];
+const GRADE = { 4: '{都道府県|とどうふけん}・{地図|ちず}・{気候|きこう}・{農業|のうぎょう}', 5: '{工業|こうぎょう}・{貿易|ぼうえき}・{環境|かんきょう}・{歴史|れきし}', 6: '{政治|せいじ}・{世界|せかい}・{戦後|せんご}の{歴史|れきし}' };      // 学年ごとの出題範囲(割合は quiz.js の GRADES)
 let mode = 'auto', P = null, quiz = null;        // P: 県を選んで遊ぶモードの1試合分の状態 / quiz: 出題中の問題
 const playing = () => mode === 'play', liveRules = () => { const r = clone(S.rules); if (playing()) r.sea.on = true; return r; };
 for (const k in S.rules) { const r = saved.rules?.[k]; if (r) { S.rules[k].on = !!r.on; if ('v' in S.rules[k] && Number.isFinite(r.v)) S.rules[k].v = clamp(r.v, 0, 1); } }
@@ -103,10 +104,14 @@ function fly(to, ms = 750) { if (still.matches) ms = 1; const c = v => [(view.w 
 function flying(now) { const u = clamp((now - cam.t) / cam.ms, 0, 1), e = u * u * (3 - 2 * u), k = cam.k * (cam.k2 / cam.k) ** e, g = cam.k === cam.k2 ? e : (k - cam.k) / (cam.k2 - cam.k) * cam.k2 / k; view.k = k; const s = scale(), X = cam.c[0] + (cam.c2[0] - cam.c[0]) * g, Y = cam.c[1] + (cam.c2[1] - cam.c[1]) * g; view.x = view.w / 2 - X * s; view.y = view.h / 2 - Y * s; stale = true; $('zfit').hidden = view.k < 1.001; if (u === 1) cam = null; }
 function aim() {                             // 出題する場所へ寄る。「地図で探す」は答えがばれないよう地方全体を映す
   const p = quiz.p; if (quiz.mode === 'map' && !quiz.done) { const r = window.BattleSim.REGIONS[Z.regionOf[p]].prefs; if (p === 0 || p === 46) return fly(fit([0, 0, M.w, M.h], 0)); const b = [1e9, 1e9, -1e9, -1e9]; for (const x of r) if (x !== 46) { const c = info(x).b; b[0] = Math.min(b[0], c[0]); b[1] = Math.min(b[1], c[1]); b[2] = Math.max(b[2], c[2]); b[3] = Math.max(b[3], c[3]); } return fly(fit(b, .12)); }
-  const b = [...info(p).b]; if (quiz.cell >= 0) { const c = shape[quiz.cell].b; b[0] = Math.min(b[0], c[0]); b[1] = Math.min(b[1], c[1]); b[2] = Math.max(b[2], c[2]); b[3] = Math.max(b[3], c[3]); } fly(fit(b, .3));
+  if (p < 0 && quiz.cell < 0) return fly(fit([0, 0, M.w, M.h], 0)); const b = [...info(p < 0 ? M.cells[quiz.cell][1] : p).b]; if (quiz.cell >= 0) { const c = shape[quiz.cell].b; b[0] = Math.min(b[0], c[0]); b[1] = Math.min(b[1], c[1]); b[2] = Math.max(b[2], c[2]); b[3] = Math.max(b[3], c[3]); } fly(fit(b, .3));
 }
 function drawQuiz(now, s, px) {
   const { p, done, cell } = quiz, wave = still.matches ? .5 : .5 + .5 * Math.sin((now - quiz.t) / 260), show = quiz.mode !== 'map' || done, gold = x => { cx.strokeStyle = '#04101b'; cx.lineWidth = 9 * px; cx.stroke(prefArcs[x]); cx.strokeStyle = `rgba(255,236,150,${.25 + .35 * wave})`; cx.lineWidth = (9 + 5 * wave) * px; cx.stroke(prefArcs[x]); cx.strokeStyle = '#ffd34d'; cx.lineWidth = 4.5 * px; cx.stroke(prefArcs[x]); };
+  if (p < 0) {                                // 県に結びつかない問題: 答えのヒントとまちがえないよう、県は目立たせず、ねらう土地だけを示す
+    cx.fillStyle = 'rgba(2,9,17,.45)'; cx.fillRect(-9e4, -9e4, 2e5, 2e5); if (cell < 0) return; if (!(done && quiz.ok)) { cx.fillStyle = `rgba(255,255,255,${.25 + .45 * wave})`; cx.fill(shape[cell].p); }
+    const c = M.cells[cell]; cx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); cx.beginPath(); cx.arc(c[2] * s + view.x, c[3] * s + view.y, 13 + 7 * wave, 0, 7); cx.lineWidth = 6; cx.strokeStyle = '#04101b'; cx.stroke(); cx.lineWidth = 3; cx.strokeStyle = '#fff'; cx.stroke(); return;
+  }
   if (show) { cx.fillStyle = `rgba(2,9,17,${(done ? .45 : .62) * Math.min(1, (now - quiz.t) / 500)})`; cx.fill(info(p).dim, 'evenodd'); }
   else { cx.fillStyle = 'rgba(2,9,17,.3)'; cx.fillRect(-9e4, -9e4, 2e5, 2e5); cx.strokeStyle = '#04101b'; cx.lineWidth = 5 * px; cx.stroke(prefLines); cx.strokeStyle = '#fff'; cx.lineWidth = 2.2 * px; cx.stroke(prefLines); }
   if (done && quiz.miss >= 0) { cx.setLineDash([9 * px, 7 * px]); cx.strokeStyle = '#ff6b5e'; cx.lineWidth = 4 * px; cx.stroke(prefArcs[quiz.miss]); cx.setLineDash([]); }
@@ -133,27 +138,26 @@ function draw(now) {
   if (sim.rules.capital.on) { cx.lineWidth = 1.2 * px; cx.strokeStyle = '#04101b'; cx.fillStyle = '#fff'; for (let t = 0; t < sim.teams.length; t++) { const i = sim.teams[t].capital; if (sim.owner[i] !== t) continue; const c = M.cells[i]; cx.beginPath(); cx.arc(c[2], c[3], 3 * px, 0, 7); cx.fill(); cx.stroke(); } }
   cx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); cx.textAlign = 'center'; cx.textBaseline = 'middle';
   const used = [], big = Math.min(view.w, view.h) / 800, free = (x, y, w, h) => { for (const u of used) if (Math.abs(u[0] - x) < (u[2] + w) / 2 && Math.abs(u[1] - y) < (u[3] + h) / 2) return false; used.push([x, y, w, h]); return true; };
-  const fav = favTeam(), L = [...labels].sort((a, b) => (b[0] === fav) - (a[0] === fav) || b[1].A - a[1].A);
-  for (const [t, l] of L) { const z = clamp(Math.sqrt(l.A) * 10 * s * .2 + 5, Math.max(9.5, 10.5 * big), 34 * Math.max(.6, big)), x = l.x * s + view.x, y = l.y * s + view.y, n = sim.teams[t].short; if (x < -40 || x > view.w + 40 || y < -20 || y > view.h + 20) continue; if (free(x, y, z * n.length * .9, z * .85) || t === fav) text(n, x, y, z, t === fav ? '#ffd34d' : '#fff'); }
+  const me = myTeam(), L = [...labels].sort((a, b) => (b[0] === me) - (a[0] === me) || b[1].A - a[1].A);
+  for (const [t, l] of L) { const z = clamp(Math.sqrt(l.A) * 10 * s * .2 + 5, Math.max(9.5, 10.5 * big), 34 * Math.max(.6, big)), x = l.x * s + view.x, y = l.y * s + view.y, n = sim.teams[t].short; if (x < -40 || x > view.w + 40 || y < -20 || y > view.h + 20) continue; if (free(x, y, z * n.length * .9, z * .85) || t === me) text(n, x, y, z, t === me ? '#ffd34d' : '#fff'); }
   if (view.k > 4) for (let i = 0; i < M.cells.length; i++) if (seen(i)) { const c = M.cells[i], n = c[0].replace(/^.+市(?=.+区$)/, ''), z = 12, w = z * n.length; if (Math.sqrt(c[4]) * 10 * s < w * .9) continue; const x = c[2] * s + view.x, y = c[3] * s + view.y; if (free(x, y, w, z)) text(n, x, y, z, '#e6eef4'); }
   const DL = S.speed >= 10 ? 650 : 1600; dying = dying.filter(d => now - d.t < DL); for (const d of dying) { const a = (now - d.t) / DL; cx.globalAlpha = 1 - a ** 3; text(d.n, d.x * s + view.x, d.y * s + view.y - a * 14, 22 * Math.max(.7, big), '#ff5a5a'); cx.globalAlpha = 1; }
 }
 
 /* ---------- 右側の表示 ---------- */
 let rows = [], RH = 26, RN = 10; const full = t => playing() ? Z.ruby(Z.pref(t)) : esc(sim.teams[t].name);
-const favTeam = () => playing() ? S.me : sim ? sim.teams.findIndex(t => t.name === S.fav) : -1;
+const myTeam = () => playing() ? S.me : -1;
 function buildRank() {
   const h = innerHeight; RH = Math.max(playing() && mark ? (CSS.supports('font', '-apple-system-body') ? 28 : 26) : 0, h < 720 ? 20 : h < 860 ? 23 : 27); const N = Math.min(RN, sim.teams.length);
   $('rank').style.height = N * RH + 'px';
   $('rank').innerHTML = sim.teams.map((t, i) => `<div class="rk" style="height:${RH}px;opacity:0"><span></span><i class="c" style="background:${css(color[i])}"></i><span>${full(i)}</span><span class="bar"><u style="background:${css(color[i])}"></u><span></span></span></div>`).join('');
   rows = [...$('rank').children].map(e => ({ e, no: e.children[0], u: e.querySelector('u'), n: e.querySelector('.bar span'), last: '' }));
-  $('favsel').innerHTML = '<option value="">選ぶ</option>' + sim.teams.map(t => `<option>${esc(t.name)}</option>`).join(''); $('favsel').value = favTeam() >= 0 ? S.fav : '';
   $('total').textContent = sim.teams.length; $('unitname').textContent = sim.unit === 'region' ? '8地方' : '47都道府県';
 }
 // 順位の行数を、パネルの高さに合わせる(3〜10行)。脱落の一覧は、入る高さがあるときだけ出す
 function fitRank() {
-  const w = $('war'), k = $('rank'), f = $('fav'), h = w.clientHeight; if (!h) return; let n = 10, tight = false;
-  if (getComputedStyle(w).overflowY === 'hidden') { w.classList.remove('tight'); const room = h - (k.getBoundingClientRect().top - w.getBoundingClientRect().top), out = $('outs').previousElementSibling, side = out.offsetLeft > k.offsetLeft + 20, need = side ? 0 : (f.offsetHeight ? f.offsetHeight + 8 : 0) + 100; n = Math.floor((room - need) / RH); if (n < 5 && need) { tight = !f.offsetHeight; n = Math.floor((room - (tight ? 0 : f.offsetHeight + 8)) / RH); } n = clamp(n, 3, 10); }
+  const w = $('war'), k = $('rank'), h = w.clientHeight; if (!h) return; let n = 10, tight = false;
+  if (getComputedStyle(w).overflowY === 'hidden') { w.classList.remove('tight'); const room = h - (k.getBoundingClientRect().top - w.getBoundingClientRect().top), out = $('outs').previousElementSibling, side = out.offsetLeft > k.offsetLeft + 20, need = side ? 0 : 100; n = Math.floor((room - need) / RH); if (n < 5 && need) { tight = true; n = Math.floor(room / RH); } n = clamp(n, 3, 10); }
   $('war').classList.toggle('tight', tight); if (n !== RN) { RN = n; rows.forEach(r => { r.last = ''; }); panel(); }
 }
 let outKey = '';
@@ -163,14 +167,13 @@ function panel() {
   $('alive').textContent = sim.alive; $('rank').style.height = Math.min(RN, sim.alive) * RH + 'px';
   showMe(); const k = sim.out.length + ':' + (sim.out[0]?.team ?? '') + ':' + sim.winner;
   if (k !== outKey) { outKey = k; $('outs').innerHTML = sim.out.length ? sim.out.map(o => `<li><span>${o.rank}位</span><i class="c" style="background:${css(color[o.team])}"></i><span>${full(o.team)}</span><small>${o.by < 0 ? '領土数で判定' : esc(sim.teams[o.by].name) + (o.why === 'capital' ? 'に県庁を落とされた' : 'が撃破')}</small></li>`).join('') : '<li class="none">まだ脱落はありません</li>'; }
-  const f = favTeam(); $('favout').textContent = f < 0 ? '' : pos.has(f) ? (sim.winner === f ? '優勝！' : `現在${pos.get(f) + 1}位（${sim.count[f]}市区町村）`) : `${sim.out.find(o => o.team === f)?.rank}位で脱落`;
 }
 
 /* ---------- 演出 ---------- */
 let cardT, banT; const name = (t, k = 'name') => esc(sim.teams[t][k]);
 const replay = (el, ms) => { el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); return ms && setTimeout(() => el.classList.remove('on'), ms); };
 function cardOut(o) { const c = $('card'); c.classList.remove('good'); c.innerHTML = `<div class="r">${o.rank}位 <em>脱落</em></div><div class="n" style="color:${css(color[o.team])}">${full(o.team)}</div><div class="b"><i class="c" style="background:${css(color[o.by])}"></i>${name(o.by)}が${o.why === 'capital' ? '県庁を攻略' : '撃破'}</div>`; clearTimeout(cardT); cardT = replay(c, 2600); }
-function cardBack(t, why = '反乱で領土を取り戻した') { const c = $('card'); c.classList.add('good'); c.innerHTML = `<div class="r"><em>復活</em></div><div class="n" style="color:${css(color[t])}">${name(t)}</div><div class="b"><span>${why}</span></div>`; clearTimeout(cardT); cardT = replay(c, 2600); }
+function cardBack(t, why = Z.ruby('{反乱|はんらん}で{復活|ふっかつ}。しばらく{攻|せ}められにくい')) { const c = $('card'); c.classList.add('good'); c.innerHTML = `<div class="r"><em>復活</em></div><div class="n" style="color:${css(color[t])}">${name(t)}</div><div class="b"><span>${why}</span></div>`; clearTimeout(cardT); cardT = replay(c, 2600); }
 function bannerShow(t, v = '') { $('banner').innerHTML = `<div class="t">${t}</div>${v ? `<div class="v">${v}</div>` : ''}`; clearTimeout(banT); banT = replay($('banner'), 3400); }
 function cover(html, win) { const c = $('cover'); c.innerHTML = html; c.classList.toggle('win', !!win); replay(c); }
 const hideCover = () => $('cover').classList.remove('on', 'win');
@@ -190,14 +193,31 @@ function reset() {
   epoch++; quiz = null; cam = null; $('quiz').hidden = true; setVol(); P = playing() ? { gauge: 1, asked: 0, right: 0, rev: 0, down: false, log: [], prefs: [], keys: [] } : null; running = started = ended = fast = false; acc = calm = freeze = 0; hits = new Set(); flashes = []; dying = []; labels = new Map(); outKey = ''; clearFx();
   sim = new Sim(M, { seed: +$('seed').value || 1, unit: playing() ? 'pref' : S.unit, rules: liveRules() }); color = palette(sim); buildRank(); placeLabels(); panel(); fitRank(); stale = true; music(); buttons();
 }
-function buttons() { $('play').textContent = ended || sim.winner >= 0 ? 'もう一度対戦' : running ? '一時停止' : started ? '再開' : '対戦開始'; $('skip').disabled = fast || sim.winner >= 0; $('again').disabled = !started; }
+function buttons() { $('play').innerHTML = Z.ruby(ended || sim.winner >= 0 ? 'もう{一度|いちど}{対戦|たいせん}' : running ? '{一時停止|いちじていし}' : started ? '{再開|さいかい}' : '{対戦開始|たいせんかいし}'); $('skip').disabled = fast || sim.winner >= 0; $('again').disabled = !started; }
 function start() {
   audio();
-  if (sim.winner >= 0) { newSeed(); reset(); }
+  if (sim.winner >= 0) { newSeed(); reset(); $('play').focus({ preventScroll: true }); return; }      // もう一度対戦: 最初の状態にもどすだけ。「対戦開始」を押すまで始めない
   if (!started) { started = true; const slow = S.speed <= 3; if (slow) { const e = epoch; freeze = performance.now() + 2600; cover(P ? `<div class="a">${full(S.me)}で{IN}</div><div class="z">バトルロワイヤル</div><div class="s">${Z.ruby('クイズに{答|こた}えて、{最後|さいご}まで{残|のこ}ろう')}</div>`.replace('{IN}', Z.ruby('{出陣|しゅつじん}！')) : `<div class="a">${$('unitname').textContent}</div><div class="z">バトルロワイヤル</div><div class="s">最後に残るのは、どこ？</div>`); play('opening'); setTimeout(() => e === epoch && !ended && hideCover(), 2400); } }
-  running = true; music(); buttons();
+  running = true; music(); buttons(); keep();
 }
-function pause() { running = false; music(); buttons(); }
+function pause() { running = false; music(); buttons(); keep(); }
+/* 対戦の途中保存(県を選んで遊ぶモードだけ。この端末のブラウザに1試合分) */
+const GAME = 'todofuken-game'; let kept = 0;
+function keep() {
+  kept = performance.now(); if (!P || !started || P.over) return; const { gauge, asked, right, rev, log, prefs, keys } = P;
+  try { localStorage.setItem(GAME, JSON.stringify({ v: 1, me: S.me, n: sim.count[S.me], alive: sim.alive, seed: sim.seed, calm, hits: [...hits], P: { gauge: Math.min(3, gauge + (quiz?.type === 'battle' && !quiz.done ? 1 : 0)), asked, right, rev, log, prefs, keys: keys.slice(-6) }, sim: sim.dump() })); } catch { }      // 答える前のクイズは出さなかったことにして、ゲージを返す
+}
+const unkeep = () => { try { localStorage.removeItem(GAME); } catch { } };
+function kepts() { try { const d = JSON.parse(localStorage.getItem(GAME) || 'null'); return d?.v === 1 && M.prefs[d.me] && d.P && d.sim ? d : null; } catch { return null; } }
+function resume() {                          // 保存した対戦の続き
+  const d = kepts(), was = S.me; if (!d) return false; S.me = d.me; $('seed').value = d.seed; closeMenu(); setMode('play');
+  if (!sim.load(d.sim)) { unkeep(); S.me = was; menu('mode'); return false; }
+  const num = (v, a, b) => clamp(Number.isFinite(v) ? v : 0, a, b), list = (a, f) => Array.isArray(a) ? a.filter(f) : [], q = d.P; save();
+  Object.assign(P, { gauge: num(q.gauge, 0, 3), asked: num(q.asked, 0, 1e6), right: num(q.right, 0, 1e6), rev: num(q.rev, 0, LIVES), log: list(q.log, l => M.cells[l?.c]), prefs: list(q.prefs, p => M.prefs[p]), keys: list(q.keys, k => Z.byKey.has(k)) });
+  P.down = !sim.count[S.me] && P.rev < LIVES; calm = num(d.calm, 0, 1e6); hits = new Set(list(d.hits, Number.isFinite)); started = true; stale = borderDirty = dirty = true; labels = new Map(); outKey = meKey = ''; placeLabels(); panel(); fitRank();
+  audio(); if (sim.winner >= 0) finish(); else start(); return true;
+}
+addEventListener('pagehide', keep); addEventListener('visibilitychange', () => { if (document.hidden) keep(); });
 const newSeed = () => { $('seed').value = 1 + Math.floor(Math.random() * 999999); };
 
 function handle(ev, now, quiet) {
@@ -223,9 +243,10 @@ function handle(ev, now, quiet) {
 }
 function finish() {                          // 一瞬の静けさ → 優勝
   if (P && sim.winner === S.me && !P.won) { P.won = true; addClear(S.me); }
+  if (P) { P.over = true; unkeep(); }
   running = false; fast = false; if (snd) snd.music(null); buttons(); placeLabels(); const e = epoch;
   setTimeout(() => { if (e !== epoch) return; ended = true; clearFx(); const w = sim.winner;
-    cover(`<div class="w">優勝</div><div class="x" style="color:${css(color[w])}">${full(w)}</div>${P?.won ? `<div class="cl">${rb(P.isNew ? `♛ {初|はじ}めてクリア！（${cleared()} / 47）` : `♛ ${clears[w].n}{回目|かいめ}のクリア！`)}</div>` : ''}<div class="s">${P ? result() : sim.judged ? 'これ以上攻め込める場所がないため、領土数で決着しました' : `${sim.battles.toLocaleString()}回の戦いを制しました`}</div><div class="act"><button class="main" id="w1">もう一度対戦</button>${P ? '<button id="w3">県を選び直す</button>' : ''}<button id="w2">${P ? 'きろくを見る' : '地図と順位を見る'}</button></div>`, true);
+    cover(`<div class="w">優勝</div><div class="x" style="color:${css(color[w])}">${full(w)}</div>${P?.won ? `<div class="cl">${rb(P.isNew ? `♛ {初|はじ}めてクリア！（${cleared()} / 47）` : `♛ ${clears[w].n}{回目|かいめ}のクリア！`)}</div>` : ''}<div class="s">${P ? result() : sim.judged ? 'これ以上攻め込める場所がないため、領土数で決着しました' : `${sim.battles.toLocaleString()}回の戦いを制しました`}</div><div class="act"><button class="main" id="w1">${rb('もう{一度|いちど}{対戦|たいせん}')}</button>${P ? `<button id="w3">${rb('{県|けん}を{選|えら}び{直|なお}す')}</button>` : ''}<button id="w2">${P ? rb('きろくを{見|み}る') : '地図と順位を見る'}</button></div>`, true);
     $('w1').onclick = start; $('w2').onclick = () => { hideCover(); if (P) tab('log'); }; if (P) $('w3').onclick = () => { hideCover(); menu('pref'); }; $('w1').focus({ preventScroll: true }); play('win'); music(); buttons(); }, 900);
 }
 function frame(now) {
@@ -238,6 +259,7 @@ function frame(now) {
     acc = Math.min(acc + dt * BASE * S.speed * boost, 40000); const e = performance.now();
     while (acc >= 1 && sim.winner < 0) { acc--; const ev = sim.step(); if (!ev) break; if (P) track(ev); handle(ev, now, false); if (now < freeze) { acc = 0; break; } if (performance.now() - e > 12) { acc = Math.min(acc, 1); break; } }
   }
+  if (running && P && now - kept > 3000) keep();
   if (stale) repaint();
   if (now - lastLabel > 220 && (dirty || lastLabel === 0)) { lastLabel = now; placeLabels(); panel(); }
   let moving = false; for (const l of labels.values()) { const dx = l.tx - l.x, dy = l.ty - l.y; if (Math.abs(dx) + Math.abs(dy) > 8) { l.x += dx * Math.min(1, dt * 5); l.y += dy * Math.min(1, dt * 5); moving = true; } }
@@ -247,13 +269,12 @@ function frame(now) {
 
 /* ---------- 操作 ---------- */
 $('play').onclick = () => running && sim.winner < 0 ? pause() : start();
-$('again').onclick = () => { if (playing()) newSeed(); reset(); };      // 遊ぶモードは毎回ちがう対戦にする(同じ番号だと士気の動きまで同じになる)。自動モードは同じ番号で見直せる
+const restart = () => { if (playing()) { newSeed(); unkeep(); } reset(); }; $('again').onclick = () => sim.winner >= 0 ? restart() : menu('again');      // 遊ぶモードは毎回ちがう対戦にする(同じ番号だと士気の動きまで同じになる)。自動モードは同じ番号で見直せる
 $('skip').onclick = () => { audio(); clearFx(); started = true; running = false; fast = true; if (snd) snd.music(null); buttons(); };
-$('speed').insertAdjacentHTML('beforeend', [1, 3, 10, 50].map(v => `<label><input type="radio" name="sp" value="${v}" ${v === S.speed ? 'checked' : ''}><span>${v}倍</span></label>`).join(''));
+$('speed').insertAdjacentHTML('beforeend', [1, 3, 10, 50].map(v => `<label><input type="radio" name="sp" value="${v}" ${v === S.speed ? 'checked' : ''}><span><span>${Z.ruby(`${v}{倍|ばい}`)}</span></span></label>`).join(''));
 $('speed').onchange = e => { S.speed = +e.target.value; save(); };
 for (const k of ['bgm', 'se']) { $(k).checked = S[k]; $(k).onchange = e => { S[k] = e.target.checked; setVol(); save(); }; }
 $('vol').value = S.vol; $('vol').oninput = e => { S.vol = +e.target.value; setVol(); save(); };
-$('favsel').onchange = e => { S.fav = e.target.value; dirty = true; panel(); save(); };
 const TABS = ['war', 'log', 'rule', 'odds'], shown = () => TABS.filter(t => !$('t-' + t).hidden), tab = k => { TABS.forEach(t => { $(t).hidden = t !== k; $('t-' + t).setAttribute('aria-selected', t === k); $('t-' + t).tabIndex = t === k ? 0 : -1; }); document.body.classList.toggle('sheet', k !== 'war'); sheetCheck(); if (k === 'log') drawLog(); };
 // タブレットでは、戦況のほかのタブを画面いっぱいに開き、その間は対戦を止める(「とじる」が見えていれば画面いっぱい)
 function sheetCheck() { wide = document.body.classList.contains('sheet') && getComputedStyle($('sclose')).display !== 'none'; }
@@ -299,7 +320,7 @@ cv.onpointerleave = e => { if (!ptr.size && e.pointerType === 'mouse') $('tip').
 cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(...at(e), Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0022))); }, { passive: false });
 // 全画面: 使えるブラウザ(iPad・パソコン)だけボタンを出す。ホーム画面のアイコンから開いたときは、はじめから全画面なので出さない
 const FS = document.documentElement, fsOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement), fsAble = !!(FS.requestFullscreen || FS.webkitRequestFullscreen) && !navigator.standalone && !matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches;
-function fsShow() { document.querySelectorAll('.fs').forEach(b => { b.hidden = !fsAble; b.textContent = fsOn() ? '全画面をやめる' : '全画面'; }); }
+function fsShow() { document.querySelectorAll('.fs').forEach(b => { b.hidden = !fsAble; b.innerHTML = Z.ruby(fsOn() ? '{全画面|ぜんがめん}をやめる' : '{全画面|ぜんがめん}'); }); }
 document.addEventListener('click', e => { if (!e.target.closest('.fs')) return; const p = fsOn() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (FS.requestFullscreen || FS.webkitRequestFullscreen).call(FS); p?.catch?.(() => {}); });
 for (const t of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(t, fsShow); fsShow();
 $('zin').onclick = () => zoomAt(view.w / 2, view.h / 2, 1.7); $('zout').onclick = () => zoomAt(view.w / 2, view.h / 2, 1 / 1.7); $('zfit').onclick = () => { cam = null; home(); };
@@ -329,11 +350,11 @@ function spot() {                            // いま戦っている境目か�
 }
 function ask(it, o) {                        // o: {type, cell, guard, next}
   if (!quiz) backTo = cam ? cam.to : { k: view.k, x: view.x, y: view.y };
-  quiz = { ...Z.make(it), cell: -1, miss: -1, done: false, t: performance.now(), ...o }; clearFx(); $('tip').hidden = true; setVol(); if (innerWidth <= 820) scrollTo(0, 0); play('quizIn'); sheet(); aim(); showMe();
+  quiz = { ...Z.make(it), cell: -1, miss: -1, done: false, t: performance.now(), ...o, p: it.p }; clearFx(); $('tip').hidden = true; setVol(); if (innerWidth <= 820) scrollTo(0, 0); play('quizIn'); sheet(); aim(); showMe();
 }
-$('ask').onclick = () => { if (!P || quiz || P.gauge < 1 || !sim.count[S.me] || sim.winner >= 0) return; audio(); const s = spot(); if (!s) return; P.gauge--; const it = choose(s.p, { hard: S.hard, avoid: P.keys.slice(-6) }); P.prefs.push(s.p); P.keys.push(it.key); ask(it, { type: 'battle', ...s }); };
+$('ask').onclick = () => { if (!P || quiz || P.gauge < 1 || !sim.count[S.me] || sim.winner >= 0) return; audio(); const s = spot(); if (!s) return; P.gauge--; const it = choose(s.p, { hard: S.hard, grade: S.grade, avoid: P.keys.slice(-6) }); P.prefs.push(s.p); P.keys.push(it.key); ask(it, { type: 'battle', ...s }); };
 function askRevive() {
-  if (P.rev >= LIVES) { showMe(); return; } const near = [S.me, S.me, ...Z.near[S.me]], p = near[Math.floor(Math.random() * near.length)], it = choose(p, { hard: S.hard, avoid: P.keys.slice(-6) }); P.keys.push(it.key); ask(it, { type: 'revive' });
+  if (P.rev >= LIVES) { showMe(); return; } const near = [S.me, S.me, ...Z.near[S.me]], p = near[Math.floor(Math.random() * near.length)], it = choose(p, { hard: S.hard, grade: S.grade, avoid: P.keys.slice(-6) }); P.keys.push(it.key); ask(it, { type: 'revive' });
 }
 const choose = (p, o) => location.hostname === 'localhost' && location.hash === '#write' ? Z.byKey.get(p + ':write') : Z.choose(p, o);      // 手元の確認用: localhost で #write を付けると、書く問題だけを出す
 
@@ -369,10 +390,10 @@ function compare() {                         // 3回とも×: お手本を重ね
 const TITLE = { battle: ['{攻|せ}めるクイズ', '{守|まも}るクイズ'], revive: ['{復活|ふっかつ}クイズ'], review: ['{今日|きょう}の{復習|ふくしゅう}'] };
 function sheet() {
   const q = quiz, b = q.type === 'battle', own = b ? sim.owner[q.cell] : -1, town = b ? M.cells[q.cell][0] : '';
-  $('quiz').hidden = false; $('quiz').className = q.guard ? 'guard' : q.type;
+  $('quiz').hidden = false; $('quiz').className = (q.guard ? 'guard' : q.type) + (q.p < 0 ? ' free' : '');
   $('quiz').innerHTML = `<div class="qh"><h2>${rb(TITLE[q.type][q.guard ? 1 : 0])}</h2><span>${rb('{難|むずか}しさ')} <b aria-label="${q.lv}">${'★'.repeat(q.lv)}${'☆'.repeat(4 - q.lv)}</b></span></div>
     <p class="qs">${b ? rb(`{正解|せいかい}すると、${q.mode === 'map' ? 'その{県|けん}の{土地|とち}' : '{白|しろ}い{丸|まる}のまわり'}を${sim.gain(S.me, GAIN[q.lv - 1])}か{所|しょ}まで${q.guard ? '{取|と}り{返|かえ}せる' : '{取|と}れる'}！${sim.gain(S.me, GAIN[q.lv - 1]) > GAIN[q.lv - 1] ? `（ふだんは${GAIN[q.lv - 1]}か{所|しょ}）` : ''}`) + (q.hide ? '' : `<br>${rb(`いまは${Z.pref(own)}の{領土|りょうど}`)}`) : q.type === 'revive' ? rb(`{正解|せいかい}すると、${Z.pref(S.me)}が{復活|ふっかつ}！（あと${LIVES - P.rev}{回|かい}）`) : `${q.no} / ${q.of}${rb('{問目|もんめ}')}`}</p>
-    <p class="qq" id="qq" tabindex="-1">${rb(q.q)}</p>${q.chart ? `<p class="qnote">${rb('{下|した}の{数字|すうじ}は、1{年|ねん}の{平均気温|へいきんきおん}と{降水量|こうすいりょう}です。')}</p>` : ''}${q.table ? `<ol class="qtable">${q.table.map((t, i) => `<li><i>${i + 1}${rb('{位|い}')}</i><span>${rb(t)}</span></li>`).join('')}</ol>` : ''}${q.hints ? `<ul class="qhint">${q.hints.map(t => `<li><span>${rb(t)}</span></li>`).join('')}</ul>` : ''}<div id="qa" class="${q.chart ? 'chart' : q.long ? 'long' : ''}">${q.mode === 'choice' ? q.opts.map((o, i) => `<button data-i="${i}"${q.chart ? ` aria-label="雨温図 ${i + 1}"` : ''}><i>${i + 1}</i>${q.chart ? Z.chart(o.g) : `<span>${rb(o.t)}</span>`}</button>`).join('') : q.mode === 'write' && !canWrite() ? `<button class="main" id="qshow"><span>${rb('{答|こた}えを{見|み}る')}</span></button>` : ''}</div>
+    <p class="qq" id="qq" tabindex="-1">${rb(q.q)}</p>${q.chart ? `<p class="qnote">${rb('{下|した}の{数字|すうじ}は、1{年|ねん}の{平均気温|へいきんきおん}と{降水量|こうすいりょう}です。')}</p>` : ''}${q.table ? `<ol class="qtable">${q.table.map((t, i) => `<li><i>${i + 1}${rb('{位|い}')}</i><span>${rb(t)}</span></li>`).join('')}</ol>` : ''}${q.fig ? `<div class="qfig">${Z.sign(q.fig)}</div>` : ''}${q.hints ? `<ul class="qhint">${q.hints.map(t => `<li><span>${rb(t)}</span></li>`).join('')}</ul>` : ''}<div id="qa" class="${q.chart ? 'chart' : q.long ? 'long' : ''}">${q.mode === 'choice' ? q.opts.map((o, i) => `<button data-i="${i}"${q.chart ? ` aria-label="雨温図 ${i + 1}"` : ''}><i>${i + 1}</i>${q.chart ? Z.chart(o.g) : `<span>${rb(o.t)}</span>`}</button>`).join('') : q.mode === 'write' && !canWrite() ? `<button class="main" id="qshow"><span>${rb('{答|こた}えを{見|み}る')}</span></button>` : ''}</div>
     <button id="qpass">わからない</button><div id="qr" role="status"></div><p class="qk"><i></i><span>${rb(q.mode === 'map' ? '{白|しろ}い{線|せん}は、もともとの{県|けん}の{境目|さかいめ}' : '{金色|きんいろ}の{線|せん}は、もともとの{県|けん}の{境目|さかいめ}')}</span></p>`;
   $('quiz').classList.toggle('mapmode', q.mode === 'map'); $('qa').onclick = e => { const t = e.target.closest('button'); if (!t || quiz.done) return; if (t.dataset.t || t.dataset.c) quiz.pad(t.dataset.t || t.dataset.c); else if (t.id === 'qshow') { quiz.pads = null; $('qa').className = ''; $('qa').innerHTML = `<p class="kanji">${esc(M.prefs[q.p])}</p><button data-w="1" class="main"><span>${rb('{書|か}けた')}</span></button><button data-w="0">${rb('まちがえた')}</button>`; $('qpass').hidden = true; } else if (t.dataset.w) settle(t.dataset.w === '1'); else { const o = q.opts[t.dataset.i]; q.pick = o; if (o.p !== undefined && q.kind === 'name') q.miss = o.p; settle(!!o.ok); } };
   $('qpass').onclick = () => settle(false); if (q.mode === 'write' && canWrite()) writer(); $('quiz').scrollTop = 0; $('qq').focus({ preventScroll: true });
@@ -391,7 +412,7 @@ function settle(ok) {
   if (q.mode === 'choice') [...$('qa').children].forEach((e, i) => { e.disabled = true; e.classList.toggle('yes', !!q.opts[i].ok); e.classList.toggle('no', q.pick === q.opts[i] && !q.opts[i].ok); }); else { const A = q.pads?.some(x => x.S.length) ? q.pads : null; $('qa').className = ''; $('qa').innerHTML = `<p class="kanji">${rb(Z.pref(q.p))}</p>${A ? models(A) : ''}`; if (A) drawModels(A); }
   $('qpass').hidden = true; $('quiz').querySelector('.qs').hidden = true; $('qr').className = ok ? 'ok' : 'ng'; const map = q.miss >= 0 && q.mode === 'map' ? `えらんだのは${Z.pref(q.miss)}。` : '';
   $('qr').innerHTML = `<b>${rb(ok ? '{正解|せいかい}！' : 'ざんねん')}</b><p>${rb(map + q.exp + (q.pick?.note || ''))}</p>${msg ? `<p class="gain">${rb(msg)}</p>` : ''}<button class="main" id="qnext">${rb(q.type === 'review' && !q.last ? '{次|つぎ}へ' : 'つづける')}</button>`;
-  $('quiz').querySelector('.qk').innerHTML = `<i></i><span>${rb('{金色|きんいろ}の{線|せん}は、もともとの{県|けん}の{境目|さかいめ}')}</span>`; $('quiz').classList.remove('mapmode'); $('quiz').classList.add('done'); $('qnext').onclick = next; $('qnext').focus({ preventScroll: true }); $('qnext').scrollIntoView({ block: 'nearest' }); dirty = true; if (q.mode === 'map' || tall.matches) aim(); if (!$('log').hidden) drawLog();
+  $('quiz').querySelector('.qk').innerHTML = `<i></i><span>${rb('{金色|きんいろ}の{線|せん}は、もともとの{県|けん}の{境目|さかいめ}')}</span>`; $('quiz').classList.remove('mapmode'); $('quiz').classList.add('done'); $('qnext').onclick = next; $('qnext').focus({ preventScroll: true }); $('qnext').scrollIntoView({ block: 'nearest' }); dirty = true; if (q.mode === 'map' || tall.matches) aim(); if (!$('log').hidden) drawLog(); if (q.type !== 'review') keep();
 }
 function next() {
   const q = quiz; if (q.type === 'review') { if (q.next()) return; } else if (q.type === 'revive' && !q.ok && P.rev < LIVES) return askRevive();
@@ -412,17 +433,20 @@ const CLEAR = 'todofuken-clear'; let clears = {}; try { for (const [p, c] of Obj
 const saveClears = () => { try { localStorage.setItem(CLEAR, JSON.stringify(clears)); } catch { } }, cleared = () => Object.keys(clears).length;
 function addClear(p) { const c = clears[p] ||= { n: 0, first: Date.now() }; c.n++; P.isNew = c.n === 1; saveClears(); if (!$('log').hidden) drawLog(); }
 
-/* 難しさ。対戦の途中でも変えられ、次の問題から効く。自分の県のパネル・県を選ぶ画面・きろくの3か所をそろえる */
-$('lv').innerHTML = `<span class="lg">${rb('{難|むずか}しさ')}</span>` + HARD.map((h, i) => `<label><input type="radio" name="lv" value="${i}"><span>${rb(h[0])}</span></label>`).join('');
-function setHard(v) { S.hard = v; $('lhard').value = v; $('lv').querySelector(`[value="${v}"]`).checked = true; save(); }
+/* 学年と難しさ。対戦の途中でも変えられ、次の問題から効く。自分の県のパネル・県を選ぶ画面・きろくの3か所をそろえる */
+const grades = f => Object.keys(GRADE).map(f).join('');
+$('lv').innerHTML = `<select id="gsel" aria-label="問題の学年">${grades(g => `<option value="${g}">${g}年生</option>`)}</select>` + HARD.map((h, i) => `<label><input type="radio" name="lv" value="${i}"><span>${rb(h[0])}</span></label>`).join('');
+function setHard(v) { S.hard = v; $('lhard').value = v; $('lv').querySelector(`input[value="${v}"]`).checked = true; save(); }
+function setGrade(v) { S.grade = v; $('gsel').value = $('lgrade').value = v; save(); if (!$('log').hidden) drawLog(); }
 
 /* 最初の画面 */
 function setMode(m) { mode = m; document.body.classList.toggle('play', playing()); for (const [t, on] of [['log', playing()], ['odds', !playing()]]) $('t-' + t).hidden = !on; $('me').hidden = !playing(); if (playing() && S.speed > 10) { S.speed = 3; $('speed').querySelector('[value="3"]').checked = true; } tab('war'); meKey = ''; reset(); }
 function closeMenu() { menuOpen = false; $('menu').hidden = true; }
 function menu(k) {
-  menuOpen = true; const m = $('menu'), n = Z.due().length; m.hidden = false; m.className = k; const back = started ? '<button id="mback">対戦にもどる</button>' : '';
-  if (k === 'mode') { m.innerHTML = `<div class="box"><h2>${rb('{遊|あそ}び{方|かた}を{選|えら}ぶ')}</h2><div class="two"><button id="mplay"><b>${rb('{県|けん}を{選|えら}んで{遊|あそ}ぶ')}</b><span>${rb('クイズに{答|こた}えて、{自分|じぶん}の{県|けん}を{勝|か}たせよう')}</span></button><button id="mauto"><b>${rb('{自動|じどう}で{見|み}る')}</b><span>${rb('47{都道府県|とどうふけん}の{戦|たたか}いをながめる')}</span></button></div><div class="mf">${n ? `<button id="mrev">${rb(`{今日|きょう}の{復習|ふくしゅう}をする（${Math.min(10, n)}{問|もん}）`)}</button>` : ''}${back}<button class="fs" hidden></button></div></div>`; fsShow(); $('mplay').onclick = () => menu('pref'); $('mauto').onclick = () => { closeMenu(); setMode('auto'); }; if (n) $('mrev').onclick = () => { if (!playing()) setMode(S.me < 0 ? 'auto' : 'play'); review(); }; $('mplay').focus(); }
-  else { const col = palette(new Sim(M, {})), ST = ['', '', '<em>★</em>', '']; m.innerHTML = `<div class="box"><h2>${rb('{自分|じぶん}の{県|けん}を{選|えら}ぶ')}</h2><fieldset class="hard"><legend>${rb('{問題|もんだい}の{難|むずか}しさ')}</legend>${HARD.map((h, i) => `<label><input type="radio" name="hard" value="${i}" ${i === S.hard ? 'checked' : ''}><span><b>${rb(h[0])}</b><small>${rb(h[1])}</small></span></label>`).join('')}</fieldset><div class="prefs">${window.BattleSim.REGIONS.map((r, i) => `<div><h3>${rb(window.QUIZ.regions[i])}</h3><p>${r.prefs.map(p => `<button data-p="${p}" ${p === S.me ? 'aria-current="true"' : ''}><i class="c" style="background:${css(col[p])}"></i><span>${rb(Z.pref(p))}</span>${ST[Z.state(p)]}${clears[p] ? '<em class="cr" aria-label="クリアずみ">♛</em>' : ''}</button>`).join('')}</p></div>`).join('')}</div><div class="mf"><button id="mmode">もどる</button><span>${rb('★は{覚|おぼ}えた{県|けん}、♛はクリアした{県|けん}')}</span></div></div>`; $('mmode').onclick = () => menu('mode'); m.querySelector('.hard').onchange = e => setHard(+e.target.value); m.querySelector('.prefs').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.me = +b.dataset.p; save(); closeMenu(); newSeed(); setMode('play'); $('play').focus(); }; (m.querySelector('[aria-current]') || m.querySelector('.prefs button')).focus(); }
+  menuOpen = true; const m = $('menu'), n = Z.due().length; m.hidden = false; m.className = k; const back = started ? `<button id="mback">${rb('{対戦|たいせん}にもどる')}</button>` : '', d = P && started && !P.over ? null : kepts();
+  if (k === 'mode') { m.innerHTML = `<div class="box"><h2>${rb('{遊|あそ}び{方|かた}を{選|えら}ぶ')}</h2>${d ? `<button id="mcont" class="main"><b>${rb('つづきから')}</b><span>${rb(`${Z.pref(d.me)}${d.n ? `（${d.n}の{市区町村|しくちょうそん}）` : ''}　{残|のこ}り${d.alive}{都道府県|とどうふけん}`)}</span></button>` : ''}<div class="two"><button id="mplay"><b>${rb('{県|けん}を{選|えら}んで{遊|あそ}ぶ')}</b><span>${rb('クイズに{答|こた}えて、{自分|じぶん}の{県|けん}を{勝|か}たせよう')}</span></button><button id="mauto"><b>${rb('{自動|じどう}で{見|み}る')}</b><span>${rb('47{都道府県|とどうふけん}の{戦|たたか}いをながめる')}</span></button></div><div class="mf">${n ? `<button id="mrev">${rb(`{今日|きょう}の{復習|ふくしゅう}をする（${Math.min(10, n)}{問|もん}）`)}</button>` : ''}${back}<button class="fs" hidden></button></div></div>`; fsShow(); $('mplay').onclick = () => menu('pref'); $('mauto').onclick = () => { closeMenu(); setMode('auto'); }; if (n) $('mrev').onclick = () => { if (!playing()) setMode(S.me < 0 ? 'auto' : 'play'); review(); }; if (d) $('mcont').onclick = resume; (d ? $('mcont') : $('mplay')).focus(); }
+  else if (k === 'again') { m.innerHTML = `<div class="box"><h2>${rb('{最初|さいしょ}からやり{直|なお}す？')}</h2><p>${rb('いまの{対戦|たいせん}は{消|き}えて、もどせません。')}</p><div class="mf"><button id="mback" class="main">${rb('{対戦|たいせん}をつづける')}</button><button id="mredo">${rb('{最初|さいしょ}からやり{直|なお}す')}</button></div></div>`; $('mredo').onclick = () => { closeMenu(); restart(); $('play').focus({ preventScroll: true }); }; $('mback').focus(); }
+  else { const col = palette(new Sim(M, {})), ST = ['', '', '<em>★</em>', '']; m.innerHTML = `<div class="box"><h2>${rb('{自分|じぶん}の{県|けん}を{選|えら}ぶ')}</h2><fieldset class="hard" aria-label="問題の学年と難しさ"><div class="gr"><b>${rb('{問題|もんだい}の{学年|がくねん}')}</b>${grades(g => `<label><input type="radio" name="grade" value="${g}" ${+g === S.grade ? 'checked' : ''}><span>${rb(g + '{年|ねん}')}</span></label>`)}<small id="gnote">${rb(GRADE[S.grade])}</small></div>${HARD.map((h, i) => `<label><input type="radio" name="hard" value="${i}" ${i === S.hard ? 'checked' : ''}><span><b>${rb(h[0])}</b><small>${rb(h[1])}</small></span></label>`).join('')}</fieldset><div class="prefs">${window.BattleSim.REGIONS.map((r, i) => `<div><h3>${rb(window.QUIZ.regions[i])}</h3><p>${r.prefs.map(p => `<button data-p="${p}" ${p === S.me ? 'aria-current="true"' : ''}><i class="c" style="background:${css(col[p])}"></i><span>${rb(Z.pref(p))}</span>${ST[Z.state(p)]}${clears[p] ? '<em class="cr" aria-label="クリアずみ">♛</em>' : ''}</button>`).join('')}</p></div>`).join('')}</div><div class="mf"><button id="mmode">もどる</button><span>${rb('★は{覚|おぼ}えた{県|けん}、♛はクリアした{県|けん}')}</span></div></div>`; $('mmode').onclick = () => menu('mode'); m.querySelector('.hard').onchange = e => { if (e.target.name === 'grade') { setGrade(+e.target.value); $('gnote').innerHTML = rb(GRADE[S.grade]); } else setHard(+e.target.value); }; m.querySelector('.prefs').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.me = +b.dataset.p; save(); closeMenu(); newSeed(); setMode('play'); $('play').focus(); }; (m.querySelector('[aria-current]') || m.querySelector('.prefs button')).focus(); }
   if ($('mback')) $('mback').onclick = closeMenu;
 }
 $('mode').onclick = () => menu('mode');
@@ -433,7 +457,7 @@ function paintMap(c, col) {                   // 都道府県ごとに色を塗�
   const w = c.clientWidth, d = Math.min(2, devicePixelRatio || 1); if (!w) return null; c.width = w * d; c.height = w * M.h / M.w * d; const g = c.getContext('2d'), s = c.width / M.w; g.setTransform(s, 0, 0, s, 0, 0); shape.forEach((x, i) => { g.fillStyle = g.strokeStyle = col(M.cells[i][1]); g.lineWidth = 1 / s; g.fill(x.p); g.stroke(x.p); }); g.strokeStyle = '#050e18'; g.lineWidth = 1.6 * d / s; g.stroke(prefLines); return [g, s, d];
 }
 function drawLog() {
-  const L = Z.log, st = M.prefs.map((_, p) => Z.state(p)), today = L.days[Z.dayKey(Date.now())] || { n: 0, ok: 0 }, all = Object.values(L.days).reduce((a, d) => [a[0] + d.n, a[1] + d.ok], [0, 0]), n = Z.due().length, pc = (a, b) => b ? Math.round(a / b * 100) + '%' : 'まだ', K = {};
+  const L = Z.log, st = M.prefs.map((_, p) => Z.state(p)), today = L.days[Z.dayKey(Date.now())] || { n: 0, ok: 0 }, all = Object.values(L.days).reduce((a, d) => [a[0] + d.n, a[1] + d.ok], [0, 0]), n = Z.due().length, pc = (a, b) => b ? Math.round(a / b * 100) + '%' : 'まだ', K = {}, has = new Set([...Z.byKey.values()].filter(i => i.g === S.grade).map(i => i.kind));      // 分野は、選んだ学年の範囲と、答えたことのあるものを出す
   for (const k in L.items) { const it = Z.byKey.get(k); if (it) { const o = K[it.kind] ||= [0, 0]; o[0] += L.items[k].ok; o[1] += L.items[k].n; } }
   const weak = Object.keys(L.items).filter(k => Z.byKey.has(k) && !L.items[k].last).map(k => [Z.byKey.get(k), L.items[k]]).sort((a, b) => b[1].n - b[1].ok - a[1].n + a[1].ok);
   $('logtop').innerHTML = `<div><b>${today.n}問</b>今日（正解 ${pc(today.ok, today.n)}）</div><div><b>${all[0]}問</b>これまで（正解 ${pc(all[1], all[0])}）</div><div><b>${st.filter(x => x === 2).length}</b>覚えた都道府県 / 47</div>`;
@@ -443,11 +467,11 @@ function drawLog() {
   $('lpref').innerHTML = logPref < 0 ? '地図の県を押すと、問題ごとの記録が出ます。' : `<b>${esc(M.prefs[logPref])}（${LN[st[logPref]]}）</b><br>` + Z.items[logPref].map(i => { const r = Z.rec(i.key); return `${esc(Z.label(i))} ${r ? `${r.n}問中${r.ok}問` : 'まだ'}`; }).join('、');
   const C = Object.keys(clears).map(Number).sort((a, b) => a - b), day = t => t ? new Date(t).toLocaleDateString('ja-JP') : ''; $('ctop').innerHTML = `<b>${C.length}</b> / 47${C.length === 47 ? '　全国制覇！' : ''}`; paintMap($('cmap'), p => clears[p] ? '#ffd34d' : LC[0]);
   $('clist').className = C.length > 12 ? 'many' : ''; $('clist').innerHTML = C.length ? C.map(p => `<li><b>♛ ${esc(M.prefs[p])}</b><small>${clears[p].n}回${clears[p].first ? `（初めて ${day(clears[p].first)}）` : ''}</small></li>`).join('') : '<li>まだありません。県を選んで優勝すると、ここに残ります</li>';
-  $('lkind').innerHTML = Object.entries(Z.KINDS).map(([k, [t]]) => `<div class="od"><span></span><i></i><span>${t}</span><span class="lb"><u style="width:${K[k] ? K[k][0] / K[k][1] * 60 : 0}%"></u>${K[k] ? pc(...K[k]) : 'まだ'}</span><span>${K[k] ? K[k][1] + '問' : ''}</span></div>`).join('');
-  $('lwn').textContent = weak.length ? `（${weak.length}問）` : ''; $('lweak').innerHTML = weak.length ? weak.slice(0, 15).map(([i, r]) => `<li><b>${esc(M.prefs[i.p])}</b> ${esc(Z.label(i))}<small>${r.n}問中${r.ok}問正解</small></li>`).join('') : '<li>最後に間違えたままの問題はありません</li>';
+  $('lkind').innerHTML = Object.entries(Z.KINDS).filter(([k]) => K[k] || has.has(k)).map(([k, [t]]) => `<div class="od"><span></span><i></i><span>${t}</span><span class="lb"><u style="width:${K[k] ? K[k][0] / K[k][1] * 60 : 0}%"></u>${K[k] ? pc(...K[k]) : 'まだ'}</span><span>${K[k] ? K[k][1] + '問' : ''}</span></div>`).join('');
+  $('lwn').textContent = weak.length ? `（${weak.length}問）` : ''; $('lweak').innerHTML = weak.length ? weak.slice(0, 15).map(([i, r]) => `<li>${i.p < 0 ? '' : `<b>${esc(M.prefs[i.p])}</b> `}${esc(Z.label(i))}<small>${r.n}問中${r.ok}問正解</small></li>`).join('') : '<li>最後に間違えたままの問題はありません</li>';
 }
 $('lmap').onclick = e => { const r = $('lmap').getBoundingClientRect(), x = (e.clientX - r.left) / r.width * M.w, y = (e.clientY - r.top) / r.height * M.h; cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); const i = shape.findIndex(s => cx.isPointInPath(s.p, x, y)); cx.restore(); logPref = i < 0 ? -1 : M.cells[i][1]; drawLog(); };
-$('lrev').onclick = review; $('lruby').checked = S.ruby; $('lruby').onchange = e => { S.ruby = e.target.checked; document.body.classList.toggle('noruby', !S.ruby); save(); }; $('lhard').innerHTML = HARD.slice(1).map((h, i) => `<option value="${i + 1}">${Z.plain(h[0])}</option>`).join(''); $('lhard').onchange = e => setHard(+e.target.value); $('lv').onchange = e => setHard(+e.target.value); setHard(S.hard);
+$('lrev').onclick = review; $('lruby').checked = S.ruby; $('lruby').onchange = e => { S.ruby = e.target.checked; document.body.classList.toggle('noruby', !S.ruby); save(); }; $('lhard').innerHTML = HARD.slice(1).map((h, i) => `<option value="${i + 1}">${Z.plain(h[0])}</option>`).join(''); $('lhard').onchange = e => setHard(+e.target.value); $('lgrade').innerHTML = grades(g => `<option value="${g}">${g}年生</option>`); $('lgrade').onchange = e => setGrade(+e.target.value); $('lv').onchange = e => (e.target.id === 'gsel' ? setGrade : setHard)(+e.target.value); setHard(S.hard); setGrade(S.grade);
 $('lclear').onclick = () => { if (!sure) { sure = true; $('lclear').textContent = '本当に全部消す（元に戻せません）'; setTimeout(() => { sure = false; $('lclear').textContent = '記録を消す'; }, 4000); return; } Z.clear(); clears = {}; saveClears(); sure = false; $('lclear').textContent = '記録を消す'; drawLog(); };
 new ResizeObserver(() => { if (!$('log').hidden) drawLog(); }).observe($('lmap'));
 

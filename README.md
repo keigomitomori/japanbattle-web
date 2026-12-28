@@ -15,7 +15,7 @@ python3 -m http.server 8347
 ## ファイル
 
 - `sim.js` 対戦の計算（画面に依存しません）
-- `quiz*.js` クイズの問題と出題（`quiz-plus.js` は `tools/build-quiz.mjs` で作ります）
+- `quiz*.js` クイズの問題と出題（`quiz-plus.js` は `tools/build-quiz.mjs` で作ります）。学年（4年・5年・6年）と難しさ（ふつう・むずかしい・最難関）で出す問題が変わります
 - `kaku.js` 手書きの漢字の採点（形だけを見ます。書き順は見ません）。`kaku-data.js` はお手本の線（`tools/build-kaku.mjs` で作ります）
 - `app.js` / `style.css` / `sound.js` 画面と音
 - `map-data.js` 地図
