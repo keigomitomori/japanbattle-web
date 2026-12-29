@@ -205,7 +205,7 @@ function pause() { running = false; music(); buttons(); keep(); }
 const GAME = 'todofuken-game'; let kept = 0;
 function keep() {
   kept = performance.now(); if (!P || !started || P.over) return; const { gauge, asked, right, rev, log, prefs, keys } = P;
-  try { localStorage.setItem(GAME, JSON.stringify({ v: 1, me: S.me, n: sim.count[S.me], alive: sim.alive, seed: sim.seed, calm, hits: [...hits], P: { gauge: Math.min(3, gauge + (quiz?.type === 'battle' && !quiz.done ? 1 : 0)), asked, right, rev, log, prefs, keys: keys.slice(-6) }, sim: sim.dump() })); } catch { }      // 答える前のクイズは出さなかったことにして、ゲージを返す
+  try { localStorage.setItem(GAME, JSON.stringify({ v: 1, me: S.me, n: sim.count[S.me], alive: sim.alive, seed: sim.seed, calm, hits: [...hits], P: { gauge: Math.min(3, gauge + (quiz?.type === 'battle' && !quiz.done ? 1 : 0)), asked, right, rev, log, prefs, keys }, sim: sim.dump() })); } catch { }      // 答える前のクイズは出さなかったことにして、ゲージを返す
 }
 const unkeep = () => { try { localStorage.removeItem(GAME); } catch { } };
 function kepts() { try { const d = JSON.parse(localStorage.getItem(GAME) || 'null'); return d?.v === 1 && M.prefs[d.me] && d.P && d.sim ? d : null; } catch { return null; } }
@@ -350,12 +350,13 @@ function spot() {                            // いま戦っている境目か�
 }
 function ask(it, o) {                        // o: {type, cell, guard, next}
   if (!quiz && tour?.e !== epoch) backTo = cam ? cam.to : { k: view.k, x: view.x, y: view.y };
+  if (o.type === 'review' && P && started && !P.over) P.keys.push(it.key);      // 対戦の途中で復習した問題も、その対戦ではもう出さない
   // far: 問題の県と、取る場所の県がちがう
   quiz = { ...Z.make(it), cell: -1, miss: -1, done: false, t: performance.now(), ...o, p: it.p }; quiz.far = quiz.cell >= 0 && it.p >= 0 && M.cells[quiz.cell][1] !== it.p; clearFx(); $('tip').hidden = true; setVol(); if (innerWidth <= 820) scrollTo(0, 0); play('quizIn'); sheet(); aim(); showMe();
 }
-$('ask').onclick = () => { if (!P || quiz || P.gauge < 1 || !sim.count[S.me] || sim.winner >= 0) return; audio(); const s = spot(); if (!s) return; P.gauge--; const it = choose(Z.where(P.keys), { hard: S.hard, grade: S.grade, avoid: P.keys.slice(-6) }); P.prefs.push(s.p); P.keys.push(it.key); ask(it, { type: 'battle', ...s }); };
+$('ask').onclick = () => { if (!P || quiz || P.gauge < 1 || !sim.count[S.me] || sim.winner >= 0) return; audio(); const s = spot(); if (!s) return; P.gauge--; const it = choose(Z.where(P.keys), { hard: S.hard, grade: S.grade, avoid: P.keys }); P.prefs.push(s.p); P.keys.push(it.key); ask(it, { type: 'battle', ...s }); };
 function askRevive() {
-  if (P.rev >= LIVES) { showMe(); return; } const it = choose(Z.where(P.keys), { hard: S.hard, grade: S.grade, avoid: P.keys.slice(-6) }); P.keys.push(it.key); ask(it, { type: 'revive' });
+  if (P.rev >= LIVES) { showMe(); return; } const it = choose(Z.where(P.keys), { hard: S.hard, grade: S.grade, avoid: P.keys }); P.keys.push(it.key); ask(it, { type: 'revive' });
 }
 const choose = (p, o) => location.hostname === 'localhost' && location.hash === '#write' ? Z.byKey.get(p + ':write') : Z.choose(p, o);      // 手元の確認用: localhost で #write を付けると、書く問題だけを出す
 

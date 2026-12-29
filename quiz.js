@@ -61,9 +61,18 @@
     const near = new Set(recent.slice(-30).map(k => parseInt(k)));
     return weighted(items.map((_, p) => p), p => (near.has(p) ? .02 : 1) * (items[p].some(i => isDue(i.key)) || !items[p].some(i => rec(i.key)) ? 2 : 1));
   }
-  function choose(p, { hard = 1, grade = 4, avoid = [] } = {}) {      // 学年 → ★ → 種類 → 問題の順に選ぶ。間違えた問題と、まだ出ていない問題は出やすい
-    const G = GRADES[grade], g = +weighted(Object.keys(G), k => G[k]), w = [...MIX[hard]]; if (grade > 4) { w[1] += w[0]; w[0] = 0; }      // 5年・6年では★1(県名など)のかわりに★2を出す
-    const ok = [...items[p], ...more].filter(i => i.g === g && w[i.lv - 1]), kinds = avoid.slice(-2).map(k => byKey.get(k)?.kind); const c0 = [i => !avoid.includes(i.key) && !kinds.includes(i.kind), i => !avoid.includes(i.key), i => i.key !== avoid.at(-1), () => true]; let c = ok; for (const f of c0) if ((c = ok.filter(f)).length) break;
+  // 遊ぶ人から見て同じ問題かどうかの目印。「理由」や順位表は同じものが何県分もあり、「○○県にある市は？」は答えだけちがうものがあるので、鍵ではなく画面に出る文でくらべる
+  const faces = new Map();
+  function face(it) {
+    let f = faces.get(it.key); if (f) return f;
+    if (it.kind === 'name' || it.kind === 'hint') f = it.key; else if (it.kind === 'table') f = 'table:' + top.indexOf(src.table(it.p)[it.i]); else { const q = make(it); f = plain(q.q) + (q.fig || ''); }
+    faces.set(it.key, f); return f;
+  }
+  function choose(p, { hard = 1, grade = 4, avoid = [] } = {}) {      // 学年 → ★ → 種類 → 問題の順に選ぶ。間違えた問題と、まだ出ていない問題は出やすい。avoid(この対戦で出た問題の鍵)と同じ問題は出さない
+    const G = GRADES[grade], w = [...MIX[hard]]; if (grade > 4) { w[1] += w[0]; w[0] = 0; }      // 5年・6年では★1(県名など)のかわりに★2を出す
+    const past = avoid.map(k => byKey.get(k)).filter(Boolean), seen = new Set(past.map(face)), kinds = past.slice(-2).map(i => i.kind), late = new Set(avoid.slice(-6));
+    const all = [...items[p], ...more].filter(i => G[i.g] && w[i.lv - 1]), fresh = all.filter(i => !seen.has(face(i))), pool = fresh.length ? fresh : all.filter(i => !late.has(i.key));      // 全部出しきったときだけ、直前の6問以外からもう一度出す
+    const g = +weighted(Object.keys(G).filter(k => pool.some(i => i.g === +k)), k => G[k]); let c = pool.filter(i => i.g === g); const other = c.filter(i => !kinds.includes(i.kind)); if (other.length) c = other;
     const l = weighted([...new Set(c.map(i => i.lv))], l => w[l - 1]); c = c.filter(i => i.lv === l);      // 先に★を決め、復習の問題もその★の中から選ぶ(割合をくずさない)
     const d = c.filter(i => isDue(i.key)); if (d.length && Math.random() < .4) return pick(d);
     const k = weighted([...new Set(c.map(i => i.kind))], k => TIMES[k] || 1); return weighted(c.filter(i => i.kind === k), i => (rec(i.key) ? 1 : 3) * (i.p < 0 && D.more[i.i][3].includes(p) ? 3 : 1));       // その県と結びつきの強い問題は出やすく
@@ -128,5 +137,5 @@
     return o;
   }
   const label = it => { if (it.p < 0) { const q = D.more[it.i]; return q[8] ? `地図記号（${q[8]}）` : plain(q[4]); } const g = src[it.kind]?.(it.p)[it.i], t = KINDS[it.kind][0]; return it.kind === 'fact' ? plain(D.facts[it.p][it.i][1]) : it.kind === 'size' ? ['面積', '人口'][g.k] : it.kind === 'border' ? t + (it.i ? '（となり合う）' : '（となり合わない）') : it.kind === 'rail' ? plain(g[0]) : D.lore[it.kind] || it.kind === 'geo' ? plain(g[1]) : it.kind === 'ind' ? plain(g[0]) : it.kind === 'old' ? '昔の国名 ' + plain(g[0]) : it.kind === 'why' ? plain(g[1]) : it.kind === 'clim' ? '雨温図 ' + plain(g[1]) : g ? `${t} ${plain(g.name)}` : t; };
-  root.BattleQuiz = { ruby, plain, pref, region, regionOf, near, items, more, byKey, GRADES, sign, KINDS, answer, rec, isDue, due, state, land, chart, where, choose, make, label, weighted, dayKey, get log() { return log; }, clear() { log = { items: {}, days: {} }; save(); } };
+  root.BattleQuiz = { ruby, plain, pref, region, regionOf, near, items, more, byKey, GRADES, sign, KINDS, answer, rec, isDue, due, state, land, chart, where, choose, face, make, label, weighted, dayKey, get log() { return log; }, clear() { log = { items: {}, days: {} }; save(); } };
 })(typeof self !== 'undefined' ? self : globalThis);
