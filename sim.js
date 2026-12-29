@@ -17,7 +17,7 @@
     morale: { on: true, v: 0.4 },
     surround: { on: true, v: 0.5 },
     sea: { on: true },
-    comeback: { on: false, v: 0.5 },
+    comeback: { on: false, v: 0.6 },
     capital: { on: false },
     revolt: { on: false, v: 0.3 },
   };
