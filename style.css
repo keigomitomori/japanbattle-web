@@ -234,7 +234,7 @@ rt{font-size:.5em;font-weight:400;letter-spacing:0}.noruby rt{display:none}
    幅: 同じ役割で並ぶものは同じ幅。大きくするのはクイズだけ
    位置: 「対戦開始/再開」は左端、「メニュー」は右端に固定。いちばん使うクイズは手の届く下に置く。ほかはメニューの中 */
 #panel :is(#again,#mode,#sound,#src),#speed .lg{display:none}
-#controls{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px}#controls button{width:100%;min-width:0;padding:0 4px}.play:not(.noruby) :is(#more,#mlog,#mrule){padding-top:9px}
+#controls{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px}#controls button{width:100%;min-width:0;padding:0 4px}.play:not(.noruby) :is(#more,#mrule){padding-top:9px}
 #lv{display:grid;grid-template-columns:86px repeat(3,minmax(0,1fr))}#lv select{width:78px}#speed label{width:56px}
 :is(#speed,#lv){gap:0;flex-wrap:nowrap;align-items:stretch}:is(#speed,#lv) label{display:grid;margin-left:-1px}:is(#speed,#lv) label:nth-of-type(1){margin-left:0}:is(#speed,#lv) label>span{display:flex;align-items:center;justify-content:center;border-radius:0;padding:4px!important;white-space:nowrap}:is(#speed,#lv) label:has(:checked){z-index:1}
 :is(#speed,#lv) label:nth-of-type(1)>span{border-radius:4px 0 0 4px}#speed label:last-of-type>span,.play #speed label:nth-last-of-type(2)>span,#lv label:last-of-type>span{border-radius:0 4px 4px 0}
@@ -250,7 +250,7 @@ body:not(.play) #controls{grid-template-columns:repeat(3,minmax(0,1fr))}body:not
 #msnd{display:flex;justify-content:center;margin:20px 0}#msnd #sound{position:static;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;height:auto}#msnd #sound .lg{display:inline}#msnd #vol{width:150px}
 #menu.more .mf{flex-direction:column;gap:28px}#menu.more .mf button{width:min(320px,100%);min-height:52px}#menu.more #mback{min-height:64px;font-size:20px}#menu.more footer{position:static;margin:18px 0 0;padding:0;border:0;text-align:center;white-space:normal}#menu.more details[open]{position:static;width:auto;max-height:none;text-align:left}
 /* メニューと、そこから開く画面: 地図の上に重ねたカード。まわりに地図を残して、対戦が後ろで止まっているだけだとわかるようにする。
-   上の帯は、左が1つ前へ、中央が今の画面の名前、右が対戦へ。長い中身は帯を残してカードの中だけが動く */
+   上の帯は、左が1つ前へ、中央が今の画面の名前、右が元の画面へ。長い中身は帯を残してカードの中だけが動く */
 #menu.card{padding:16px;background:#02070d9e}#menu.card .box{box-sizing:border-box;padding:14px 24px 22px;border:1px solid var(--edge);border-radius:8px;background:var(--panel);box-shadow:0 12px 48px #000b;animation:rise .16s ease-out}
 @keyframes rise{from{opacity:0;transform:scale(.97)}}
 #menu.page{grid-template-rows:minmax(0,1fr)}#menu.page .box{display:flex;flex-direction:column;width:min(1180px,100%);max-height:100%;padding:0}#menu.mode.page .box{width:min(760px,100%)}
@@ -273,7 +273,7 @@ body:not(.play) #controls{grid-template-columns:repeat(3,minmax(0,1fr))}body:not
   #qr{gap:4px}#qr b{font-size:24px}#qr p{font-size:16px;line-height:1.8}#qnext{min-height:52px}
   #quiz.done .qk{display:none}#quiz.done:not(:has(.models)) #qa button:not(.yes,.no){display:none}
 }
-/* きろく・ルール・勝率の中身は、広い画面では段組みにする */
+/* 記録・ルール・勝率の中身は、広い画面では段組みにする */
 @media(min-width:700px) and (max-aspect-ratio:1/1){
   .page .cols{columns:3;column-gap:26px}.page #oddsout{columns:2}
   .page #cfg .row :is(#seed,#reseed){width:112px;margin:0;padding:0 4px}.page #cfg .row #unit{width:234px}
@@ -295,7 +295,7 @@ body:not(.play) #controls{grid-template-columns:repeat(3,minmax(0,1fr))}body:not
   .page #cmap,.page #lmap{max-width:190px}.page #clist.many{grid-template-columns:repeat(3,1fr);font-size:12px;gap:0 4px}.page #lweak li:nth-child(n+6){display:none}#log #lrev{padding:0 2px;font-size:15px}.page #lkind .od{grid-template-columns:0 0 98px 1fr 34px;font-size:12px;padding:0}.page .note{font-size:11px;line-height:1.4}.page #logtop b{font-size:18px}.page #lweak li{font-size:12px;padding:2px 0}
 }
 @media(min-width:821px) and (min-aspect-ratio:1/1) and (max-height:1000px) and (pointer:coarse){#quiz.done .qtable{grid-template-columns:1fr 1fr;font-size:15px}#quiz.done .qtable li:last-child:nth-child(odd){grid-column:1/-1}#quiz.done:not(:has(.models)) #qa button:not(.yes,.no){display:none}}
-/* 小さめの iPad: 横向きは操作とカードをつめて順位の場所をあけ、縦向きは県選び・きろく・クイズをつめる */
+/* 小さめの iPad: 横向きは操作とカードをつめて順位の場所をあけ、縦向きは県選び・記録・クイズをつめる */
 @media(min-width:821px) and (min-aspect-ratio:1/1) and (max-height:850px) and (pointer:coarse){
   #qpad{width:clamp(190px,100dvh - 430px,min(100%,460px))}#menu.pref .box>h2{font-size:22px}
   #controls{gap:8px}#controls button{font-size:15px}#me{padding:8px 12px;gap:5px 12px}#left strong{font-size:32px}
