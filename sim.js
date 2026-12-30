@@ -25,6 +25,8 @@
   const GUARD = .85;                         // クイズで復活した直後の守りで、攻撃をはね返す割合
   const REVOLT_GUARD = [800, .95];           // 反乱で復活した県の守り: 続く戦闘数(3倍速で約10秒)と、攻撃をはね返す割合。土地が少ないので強めにする
 
+  const GRIT = [1600, .5];                   // 劣勢の底力: 続く戦闘数(3倍速で約20秒)と、始まる広さ(はじめの半分)。ずっと続くと決着が遅くなるので、1つの県で1回だけ
+
   function rng(seed) {                       // mulberry32
     let a = seed >>> 0;
     const f = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -53,6 +55,7 @@
       this.help = new Float64Array(T);         // クイズ正解の勢い(遊ぶモードだけ)。少しずつ消える
       this.guard = new Float64Array(T);        // 復活直後の守りが切れる戦闘数
       this.wall = new Float64Array(T);         // その守りが攻撃をはね返す割合
+      this.grit = new Float64Array(T);         // 劣勢の底力が切れる戦闘数(0: まだ使っていない)
       this.alive = T; this.battles = 0; this.out = []; this.winner = -1; this.judged = false;
       const E = [...map.land.map(e => [e[0], e[1], 0]), ...map.sea.map(e => [e[0], e[1], 1])];
       this.ea = Int16Array.from(E, e => e[0]); this.eb = Int16Array.from(E, e => e[1]); this.es = Uint8Array.from(E, e => e[2]);
@@ -83,7 +86,7 @@
       const R = this.rules; let s = 1;
       if (R.size.on) s *= Math.pow(this.count[t], R.size.v);
       if (R.morale.on) s *= Math.exp(this.morale[t] * R.morale.v * 1.2);
-      if (R.comeback.on) s *= 1 + 3 * R.comeback.v * Math.max(0, 1 - this.count[t] / this.start[t]);
+      if (R.comeback.on && this.grit[t] > this.battles) s *= 1 + 3 * R.comeback.v * Math.max(0, 1 - this.count[t] / this.start[t]);
       return this.help[t] ? s * Math.exp(this.help[t]) : s;
     }
 
@@ -91,6 +94,7 @@
       const from = this.owner[cell];
       this.owner[cell] = to; this.count[from]--; this.count[to]++;
       if (this.count[to] > this.peak[to]) this.peak[to] = this.count[to];
+      if (this.rules.comeback.on && !this.grit[from] && this.count[from] > 0 && this.count[from] <= this.start[from] * GRIT[1]) this.grit[from] = this.battles + GRIT[0];
       ev.changes.push([cell, from, to]);
       for (const e of this.inc[cell]) this._edge(e);
     }
@@ -178,13 +182,14 @@
     }
 
     // --- 途中保存 ---
-    dump() { const A = Array.from; return { owner: A(this.owner), peak: A(this.peak), morale: A(this.morale), help: A(this.help), guard: A(this.guard), wall: A(this.wall), revived: A(this.revived), front: this.front, out: this.out, battles: this.battles, winner: this.winner, judged: this.judged, rand: this.rand.at() }; }
+    dump() { const A = Array.from; return { owner: A(this.owner), peak: A(this.peak), morale: A(this.morale), help: A(this.help), guard: A(this.guard), wall: A(this.wall), grit: A(this.grit), revived: A(this.revived), front: this.front, out: this.out, battles: this.battles, winner: this.winner, judged: this.judged, rand: this.rand.at() }; }
     load(d) {                                // dump() の続きから始める。こわれた記録や、地図が変わる前の記録なら何も変えずに false
       const n = this.owner.length, T = this.teams.length, int = (v, a, b) => Number.isInteger(v) && v >= a && v < b, nums = (a, l) => Array.isArray(a) && a.length === l && a.every(Number.isFinite);
-      if (!d || !nums(d.owner, n) || !d.owner.every(o => int(o, 0, T)) || !['peak', 'morale', 'help', 'guard', 'wall', 'revived'].every(k => nums(d[k], T)) || !int(d.battles, 0, 1e9) || !int(d.winner, -1, T) || !Number.isInteger(d.rand) || !Array.isArray(d.front) || !Array.isArray(d.out)) return false;
+      if (d && !d.grit) d = { ...d, grit: new Array(T).fill(0) };      // 底力が時間限定になる前の記録
+      if (!d || !nums(d.owner, n) || !d.owner.every(o => int(o, 0, T)) || !['peak', 'morale', 'help', 'guard', 'wall', 'grit', 'revived'].every(k => nums(d[k], T)) || !int(d.battles, 0, 1e9) || !int(d.winner, -1, T) || !Number.isInteger(d.rand) || !Array.isArray(d.front) || !Array.isArray(d.out)) return false;
       const count = new Int32Array(T), gone = new Set(d.out.map(o => o?.team)); for (const o of d.owner) count[o]++;
       if (gone.size !== d.out.length || !d.out.every((o, i) => int(o.team, 0, T) && int(o.by, -1, T) && o.rank === T - d.out.length + 1 + i) || !d.judged && count.some((c, t) => c > 0 === gone.has(t)) || d.winner >= 0 !== (d.out.length === T - 1) || gone.has(d.winner)) return false;
-      this.owner.set(d.owner); this.count.set(count); for (const k of ['peak', 'morale', 'help', 'guard', 'wall', 'revived']) this[k].set(d[k]);
+      this.owner.set(d.owner); this.count.set(count); for (const k of ['peak', 'morale', 'help', 'guard', 'wall', 'grit', 'revived']) this[k].set(d[k]);
       this.out = d.out.map(o => ({ ...o })); this.alive = T - d.out.length; this.battles = d.battles; this.winner = d.winner; this.judged = !!d.judged; this.rand.at(d.rand); this.setRules(this.rules);
       if (d.front.length === this.front.length && new Set(d.front).size === d.front.length && d.front.every(e => this.pos[e] >= 0)) { this.front = [...d.front]; this.front.forEach((e, i) => this.pos[e] = i); }      // 並び順までそろえると、保存しなかったときと同じ展開になる
       return true;
