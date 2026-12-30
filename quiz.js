@@ -71,24 +71,24 @@
   // 1回の対戦で出さない問題を決める目印。聞き方がちがっても同じこと(「房総半島」など)を聞く問題は、同じものとして扱う
   const idsOf = new Map(), ids = it => { let a = idsOf.get(it.key); if (!a) { const t = it.kind === 'lead' && src.lead(it.p)[it.i], n = t ? `${t.name}の${t.unit}1` : subject(it)?.id; idsOf.set(it.key, a = [face(it), ...(n ? ['n:' + plain(n)] : [])]); } return a; };
   const levels = (hard, grade) => { const w = [...MIX[hard]]; if (grade > 4) { w[1] += w[0]; w[0] = 0; } return w; };      // 5年・6年では★1(県名など)のかわりに★2を出す
-  function choose(p, { hard = 1, grade = 4, avoid = [], cell } = {}) {      // 学年 → ★ → 種類 → 問題の順に選ぶ。まだ出ていない問題は出やすい。avoid(この対戦で出た問題の鍵)と同じ問題は出さない。cell: 学年と★を先に決めてあるとき
+  function choose(p, { hard = 1, grade = 4, avoid = [], cell, review = true } = {}) {      // 学年 → ★ → 種類 → 問題の順に選ぶ。まだ出ていない問題は出やすい。avoid(この対戦で出た問題の鍵)と同じ問題は出さない。cell: 学年と★を先に決めてあるとき
     const G = GRADES[grade], w = levels(hard, grade);
     const past = avoid.map(k => byKey.get(k)).filter(Boolean), seen = new Set(past.flatMap(ids)), kinds = past.slice(-2).map(i => i.kind), late = new Set(avoid.slice(-6));
     const all = [...items[p], ...more].filter(i => G[i.g] && w[i.lv - 1]), fresh = all.filter(i => !ids(i).some(x => seen.has(x))), rest = fresh.length ? fresh : all.filter(i => !late.has(i.key)), set = cell ? rest.filter(i => i.g === cell[0] && i.lv === cell[1]) : [], pool = set.length ? set : rest;      // 全部出しきったときだけ、直前の6問以外からもう一度出す
     const g = +weighted(Object.keys(G).filter(k => pool.some(i => i.g === +k)), k => G[k]); let c = pool.filter(i => i.g === g); const other = c.filter(i => !kinds.includes(i.kind)); if (other.length) c = other;
     const l = weighted([...new Set(c.map(i => i.lv))], l => w[l - 1]); c = c.filter(i => i.lv === l);
-    const k = weighted([...new Set(c.map(i => i.kind))], k => TIMES[k] || 1); return weighted(c.filter(i => i.kind === k), i => (isDue(i.key) ? .2 : rec(i.key) ? 1 : 3) * (i.p < 0 && D.more[i.i][3].includes(p) ? 3 : 1));       // その県と結びつきの強い問題は出やすく
+    const k = weighted([...new Set(c.map(i => i.kind))], k => TIMES[k] || 1); return weighted(c.filter(i => i.kind === k), i => (review && isDue(i.key) ? .2 : rec(i.key) ? 1 : 3) * (i.p < 0 && D.more[i.i][3].includes(p) ? 3 : 1));       // その県と結びつきの強い問題は出やすく
   }
-  // 対戦の次の1問。先に学年と★を決め(割合は復習でもくずさない)、REVIEW の割合で、その中から期限の来た問題を全国から出す(間違えた問題が先)。のこりと、期限の来た問題がないときは、新しい問題を中心に選ぶ
+  // 対戦の次の1問。先に学年と★を決め(割合は復習でもくずさない)、REVIEW の割合で、その中から期限の来た問題を全国から出す(間違えた問題が先)。のこりと、期限の来た問題がないときは、新しい問題を中心に選ぶ。review: false(メニューの「間違った問題を出やすくする」がOFF)なら、復習を先に出さず、後回しにもしない
   const REVIEW = .6, lvOf = Object.fromEntries([4, 5, 6].map(g => [g, [1, 2, 3, 4].filter(l => [...byKey.values()].some(i => i.g === g && i.lv === l))]));
-  function next({ hard = 1, grade = 4, avoid = [] } = {}) {
+  function next({ hard = 1, grade = 4, avoid = [], review = true } = {}) {
     const G = GRADES[grade], w = levels(hard, grade), g = +weighted(Object.keys(G), k => G[k]), l = weighted(lvOf[g].filter(l => w[l - 1]), l => w[l - 1]);
-    if (Math.random() < REVIEW) {
+    if (review && Math.random() < REVIEW) {
       const seen = new Set(avoid.map(k => byKey.get(k)).filter(Boolean).flatMap(ids)), near = new Set(avoid.slice(-3).map(k => parseInt(k)));
       const c = due().map(k => byKey.get(k)).filter(i => i.g === g && i.lv === l && !ids(i).some(x => seen.has(x))).slice(0, 8);
       if (c.length) return weighted(c, i => i.p >= 0 && near.has(i.p) ? .1 : 1);
     }
-    return choose(where(avoid), { hard, grade, avoid, cell: [g, l] });
+    return choose(where(avoid), { hard, grade, avoid, review, cell: [g, l] });
   }
 
   /* ---------- 地図記号の図(国土地理院の記号の形にならって描いたもの) ---------- */

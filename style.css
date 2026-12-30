@@ -44,7 +44,7 @@ i.c{display:inline-block;width:14px;height:14px;border-radius:3px;flex:none}
 
 #cover{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;background:#02070dcc;opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s;pointer-events:none;z-index:5;padding:20px}
 #cover.on{opacity:1;visibility:visible}
-#cover.win{pointer-events:auto}
+#cover.win{pointer-events:auto}body:has(#cover.win) :is(#zoom,#controls,#me){visibility:hidden}      /* 優勝画面の間は、後ろの押せないボタンを見せない */
 #cover .a{font:clamp(34px,7vw,92px)/1.15 var(--big)}
 #cover .z{font:clamp(34px,8vw,104px)/1.15 var(--big);color:var(--gold)}
 #cover .s{font-size:clamp(16px,2vw,24px);margin-top:14px}
@@ -53,7 +53,7 @@ i.c{display:inline-block;width:14px;height:14px;border-radius:3px;flex:none}
 #cover .x{font:clamp(64px,13vw,180px)/1.15 var(--big);-webkit-text-stroke:clamp(8px,1.2vw,16px) #fff;paint-order:stroke fill}
 #cover.on .a,#cover.on .z,#cover.on .x{animation:hit .4s cubic-bezier(.2,1.5,.4,1) backwards}
 #cover.on .z{animation-delay:.25s}
-#cover .act{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:12px;margin-top:26px}#cover .act button{padding:0 10px}#cover .act.four{grid-auto-flow:row;grid-template-columns:repeat(2,1fr)}@media (max-width:480px){#cover .act.four{gap:10px}#cover .act.four button{padding:0 4px;font-size:16px}}@media (max-width:380px){#cover .act.four button{font-size:15px}}
+#cover .act{display:grid;width:min(340px,100vw - 40px);gap:12px;margin-top:26px}#cover .act button{padding:0 10px;min-height:56px;font-size:18px}#cover .act #w1{min-height:68px;font-size:22px}
 @keyframes hit{from{transform:scale(1.7);opacity:0}}
 
 #panel{background:var(--panel);display:flex;flex-direction:column;padding:16px 24px 10px;overflow:hidden;gap:10px}
@@ -139,7 +139,7 @@ rt{font-size:.5em;font-weight:400;letter-spacing:0}.noruby rt{display:none}
 #lv{grid-column:1/-1;flex-wrap:wrap}#lv .lg{line-height:1.8}#lv label>span{line-height:1.8;padding:5px 11px 4px}
 #ask span{display:inline-block}#ask.ready{animation:beat 1s ease-in-out infinite}@keyframes beat{50%{box-shadow:0 0 0 6px #ffd34d40}}
 #quiz{position:fixed;top:0;right:0;bottom:0;width:var(--side);z-index:4;background:#071827;border-top:8px solid var(--gold);padding:18px 28px 20px;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
-#quiz.guard{border-color:#5ab4ff}#quiz.revive{border-color:#3ddc84}#quiz.review{border-color:#c79bff}
+#quiz.guard{border-color:#5ab4ff}#quiz.revive{border-color:#3ddc84}
 .qh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:15px}.qh h2{margin:0;font:28px/1.5 var(--big);color:#fff}.qh b{color:var(--gold);letter-spacing:2px}
 .qs{margin:0;font-size:16px;line-height:1.9;color:#d5e1ea}.qs.goal{margin-top:4px;color:#c8d4dd}.qq{margin:4px 0;font:700 25px/1.85 var(--disp);outline:0}
 #qa{display:grid;gap:10px}#qa button{min-height:62px;font-size:21px;line-height:1.7;display:flex;align-items:center;gap:14px;text-align:left;white-space:normal;padding:6px 16px}#qa button.main{justify-content:center}
@@ -166,17 +166,14 @@ rt{font-size:.5em;font-weight:400;letter-spacing:0}.noruby rt{display:none}
 #mplay{background:var(--gold);border-color:var(--gold);color:#1a1200}@media(hover:hover){#mplay:hover{background:#ffe07d}}
 .prefs{display:grid;grid-template-columns:1fr 1fr;gap:8px 30px}.prefs h3{margin:4px 0;font-size:15px;color:var(--sub);font-weight:700}.prefs p{margin:0;display:flex;flex-wrap:wrap;gap:8px}.prefs button{display:flex;align-items:center;gap:7px;min-height:48px;padding:4px 12px;font-size:16px;line-height:1.5}.prefs button[aria-current]{border:2px solid var(--on);background:var(--sel)}.prefs em{color:var(--gold);font-style:normal}
 .mf{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:center;margin-top:18px;font-size:14px;color:var(--sub)}.mf button{color:#fff}
-#logtop{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:6px 0 10px;font-size:13px;color:var(--sub)}#logtop b{display:block;font:26px/1.3 var(--disp);color:#fff}
-#ctop{font-size:16px;color:var(--sub)}#ctop b{font:34px/1.3 var(--disp);color:var(--gold)}#cmap{display:block;width:100%;max-width:360px;aspect-ratio:17618/17689;margin:0 auto 6px}#clist{list-style:none;margin:0 0 10px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:2px 14px;font-size:14px}#clist b{color:var(--gold);margin-right:8px}#clist small{color:var(--sub);font-size:13px}.prefs em.cr{font-size:18px;line-height:1}
-#lrev{width:100%}#lkey{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px}#lkey span{display:flex;align-items:center;gap:6px}#lmap{display:block;width:100%;max-width:520px;aspect-ratio:17618/17689;margin:6px auto;cursor:pointer}
-#lkind .od{grid-template-columns:0 0 130px 1fr 60px}#lkind .lb{display:flex;align-items:center;gap:8px}#lkind u{flex:none;background:#5aa9e6}#lweak{margin:0;padding:0;list-style:none;font-size:14px}#lweak li{padding:5px 0;border-top:1px solid var(--line)}#lweak small{color:var(--sub);margin-left:10px;font-size:13px}
+.prefs em.cr{font-size:18px;line-height:1}
 
 @media(max-width:699px),(max-width:820px) and (min-aspect-ratio:1/1){
   #quiz:has(.pad){top:0!important}.pad~#qpass{margin-top:-4px}#quiz:has(.pad) .qs{display:none}#quiz{left:0;width:auto;top:min(104vw,64dvh);padding:10px 16px 16px;gap:8px;border-top-width:5px}.qh h2{font-size:21px}.qs{font-size:14px;line-height:1.8}.qq{font-size:20px;margin:0}#qa button{min-height:52px;font-size:18px;padding:2px 12px}#qr p{font-size:16px}#qr b{font-size:23px}
   #qa.long button{font-size:15px;min-height:48px}#quiz:has(.chart,.qtable,.qhint) .qs{display:none}#quiz:has(.qtable) #qa{gap:6px}#quiz:has(.qtable) #qa button{min-height:46px;font-size:16px}.qtable{grid-template-columns:1fr 1fr}.qtable li{grid-template-columns:44px 1fr;padding:0 8px}.qtable li:last-child:nth-child(odd){grid-column:1/-1}.qnote{font-size:13px}#qa.chart{gap:6px}#qa.chart button{padding:3px 5px}#qa.chart svg{max-height:116px}
 .qtable{font-size:15px}.qhint{font-size:16px;gap:6px}.hard{grid-template-columns:1fr}.hard b,.hard small{display:inline}.hard b{margin-right:10px;font-size:16px}
   .prefs p{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.hard{gap:8px}.hard .gr{gap:10px}
-  .two,.prefs{grid-template-columns:1fr}.two button{min-height:130px}#menu{padding:16px 12px}.prefs button{padding:4px 9px}#lkind .od{grid-template-columns:0 0 118px 1fr 48px}
+  .two,.prefs{grid-template-columns:1fr}.two button{min-height:130px}#menu{padding:16px 12px}.prefs button{padding:4px 9px}
   body{display:block;height:auto;overflow:auto}
   #stage{height:min(104vw,64dvh);position:sticky;top:0;z-index:3;background:var(--sea);border-bottom:1px solid var(--line)}
   #panel{overflow:visible;padding:12px 14px}#war,#outs,section{overflow:visible}
@@ -194,7 +191,6 @@ rt{font-size:.5em;font-weight:400;letter-spacing:0}.noruby rt{display:none}
 /* Safari はふりがなを高い所に置くので、順位と県名では漢字に近づける(この条件に合うのは Safari だけ) */
 @supports (font:-apple-system-body){.play .rk rt{margin-bottom:-4px}#mename rt{margin-bottom:-6px}}
 #rank{overflow:clip}#war.tight .red,#war.tight #outs{display:none}
-#clist.many{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:0 8px;font-size:13px}#clist.many small{display:none}#clist.many b{margin:0}
 
 /* 指で遊ぶ画面(iPad など): 押すところを大きくする。入力欄の文字が16pxより小さいと、押したときに画面が拡大される */
 @media(pointer:coarse){
@@ -277,12 +273,12 @@ body:not(.play) #controls{grid-template-columns:repeat(3,minmax(0,1fr))}body:not
 @media(min-width:700px) and (max-aspect-ratio:1/1){
   .page .cols{columns:3;column-gap:26px}.page #oddsout{columns:2}
   .page #cfg .row :is(#seed,#reseed){width:112px;margin:0;padding:0 4px}.page #cfg .row #unit{width:234px}
-  .page .cols>*,.page .ru,.page .od,.page #lweak li{break-inside:avoid}.page #lkind,.page #lweak,.page #rules{break-inside:auto}.page .cols h2{break-after:avoid;margin:6px 0 2px;color:#fff;font-weight:700}.page #cmap,.page #lmap{max-width:250px}.page #lkind .od{grid-template-columns:0 0 104px 1fr 32px;gap:4px;padding:1px 0;font-size:13px}.page .note{font-size:12px;margin:4px 0}.page #logtop b{font-size:22px}.page #logtop{gap:6px;font-size:12px}.page #lweak li{padding:3px 0;font-size:13px}.page #lweak li:nth-child(n+9){display:none}.page #lkey{font-size:13px;gap:2px 12px}.page .row{margin:8px 0;flex-wrap:wrap}
+  .page .cols>*,.page .ru,.page .od{break-inside:avoid}.page #rules{break-inside:auto}.page .cols h2{break-after:avoid;margin:6px 0 2px;color:#fff;font-weight:700}.page .note{font-size:12px;margin:4px 0}.page .row{margin:8px 0;flex-wrap:wrap}
   .prefs{display:block;columns:2;column-gap:20px}.prefs>div{break-inside:avoid;padding-bottom:6px}.prefs h3{margin:0}.prefs p{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#menu .prefs button{position:relative;min-height:48px;padding:2px 7px;font-size:16px;gap:5px;justify-content:flex-start;white-space:nowrap}.prefs button em{position:absolute;right:3px;top:0;font-size:12px;margin:0}.prefs button em+em{right:16px}
 }
 @media(min-width:821px) and (min-aspect-ratio:1/1){
   .page .cols{columns:4;column-gap:26px}.page #oddsout{columns:3}
-  .page .cols>*,.page .ru,.page .od,.page #lweak li{break-inside:avoid}.page #lkind,.page #lweak,.page #rules{break-inside:auto}.page .cols h2{break-after:avoid;margin:6px 0 2px;color:#fff;font-weight:700}.page #cmap,.page #lmap{max-width:250px}.page #lkind .od{grid-template-columns:0 0 104px 1fr 32px;gap:4px;padding:1px 0;font-size:13px}.page .note{font-size:12px;margin:4px 0}.page #logtop b{font-size:22px}.page #logtop{gap:6px;font-size:12px}.page #lweak li{padding:3px 0;font-size:13px}.page #lweak li:nth-child(n+9){display:none}.page #lkey{font-size:13px;gap:2px 12px}.page .row{margin:8px 0;flex-wrap:wrap}
+  .page .cols>*,.page .ru,.page .od{break-inside:avoid}.page #rules{break-inside:auto}.page .cols h2{break-after:avoid;margin:6px 0 2px;color:#fff;font-weight:700}.page .note{font-size:12px;margin:4px 0}.page .row{margin:8px 0;flex-wrap:wrap}
 }
 @media(min-width:821px) and (min-aspect-ratio:1/1) and (pointer:coarse){
   #panel{padding-bottom:max(10px,var(--sb))}
@@ -292,7 +288,7 @@ body:not(.play) #controls{grid-template-columns:repeat(3,minmax(0,1fr))}body:not
   #menu.pref{padding-top:4px;padding-bottom:4px}#menu.pref .hard{margin-bottom:4px;gap:8px 10px}.hard .gr{margin-top:-8px}.hard label>span{padding:3px 14px 4px}.hard .gr label>span{padding:3px 12px 1px}.prefs>div{padding-bottom:3px}
 }
 @media(min-width:821px) and (min-aspect-ratio:1/1) and (max-height:760px){
-  .page #cmap,.page #lmap{max-width:190px}.page #clist.many{grid-template-columns:repeat(3,1fr);font-size:12px;gap:0 4px}.page #lweak li:nth-child(n+6){display:none}#log #lrev{padding:0 2px;font-size:15px}.page #lkind .od{grid-template-columns:0 0 98px 1fr 34px;font-size:12px;padding:0}.page .note{font-size:11px;line-height:1.4}.page #logtop b{font-size:18px}.page #lweak li{font-size:12px;padding:2px 0}
+  .page .note{font-size:11px;line-height:1.4}
 }
 @media(min-width:821px) and (min-aspect-ratio:1/1) and (max-height:1000px) and (pointer:coarse){#quiz.done .qtable{grid-template-columns:1fr 1fr;font-size:15px}#quiz.done .qtable li:last-child:nth-child(odd){grid-column:1/-1}#quiz.done:not(:has(.models)) #qa button:not(.yes,.no){display:none}}
 /* 小さめの iPad: 横向きは操作とカードをつめて順位の場所をあけ、縦向きは県選び・記録・クイズをつめる */
@@ -302,11 +298,10 @@ body:not(.play) #controls{grid-template-columns:repeat(3,minmax(0,1fr))}body:not
 }
 @media(min-width:700px) and (max-aspect-ratio:1/1) and (max-height:1000px){
   #menu{padding-top:8px;padding-bottom:8px}#menu .prefs button{min-height:44px}#menu.pref .hard{margin-bottom:4px}#menu.pref .mf{margin-top:4px}
-  .page #cmap,.page #lmap{max-width:180px}.page #clist.many{grid-template-columns:repeat(3,1fr);font-size:12px;gap:0 4px}.page #lkind .od{font-size:12px;padding:0}.page #lweak li:nth-child(n+7){display:none}
   body:not(.play) .page :is(.ru .sl label>span,#cfg select,#cfg input,#cfg button){min-height:51px}body:not(.play) .page #rl :is(.ru,#cfg){padding-top:2px;padding-bottom:2px}body:not(.play) .page #rl #cfg .row{margin:9px 0}body:not(.play) .page .ru>label::after{height:52px}
   #quiz{max-height:82dvh}
 }
-@media(min-width:700px) and (max-width:800px) and (max-aspect-ratio:1/1){.page .box>#log{padding-left:12px;padding-right:12px}.page .cols{column-gap:16px}.page #logtop b{font-size:19px;white-space:nowrap}#log #lrev{padding:0 2px;font-size:15px}.page #lkind .od{grid-template-columns:0 0 96px 1fr 30px;font-size:12px}.page #lkind .lb{gap:4px}}
+@media(min-width:700px) and (max-width:800px) and (max-aspect-ratio:1/1){.page .cols{column-gap:16px}}
 /* 全画面: iPad では左上に「×」が出るので、カードの左上のボタンをその右から並べる */
 #zoom .fs{font-size:14px;padding:0 12px}
 @media(pointer:coarse){html:fullscreen .page:not(.mode) .mbar{padding-left:84px}}
@@ -344,7 +339,7 @@ body:not(.play) :is(#controls,#zoom,#cover,#card) rt{display:none}
 #mcont{display:grid;width:100%;gap:2px;padding:12px 20px 16px;margin-bottom:16px;white-space:normal}#mcont b{font:400 clamp(24px,3.2vw,36px)/1.5 var(--big)}#mcont span{font-size:16px;line-height:1.9;font-weight:400}
 #mcont~.two #mplay{background:#10283b;border-color:#36536b;color:#fff}@media(hover:hover){#mcont~.two #mplay:hover{background:#18384f}}
 #menu:is(.again,.ready) .box{width:min(640px,100%);text-align:center}#menu:is(.again,.ready) p{margin:0;font-size:18px;line-height:2}#menu:is(.again,.ready) .mf{display:grid;grid-template-columns:repeat(2,minmax(0,230px))}#menu:is(.again,.ready) .mf button{min-height:56px;padding:0 6px;font-size:18px}
-#menu.ready .box>h2{font-size:clamp(26px,4vw,38px)}#menu.ready .mf #rgo{grid-column:1/-1;min-height:68px;font-size:22px}#rgo+#mback{grid-column:1/-1}
+#menu.ready .box>h2{font-size:clamp(26px,4vw,38px)}#menu.ready .mf{grid-template-columns:min(340px,100%)}#menu.ready .mf #rgo{min-height:68px;font-size:22px}
 @media(min-width:821px) and (max-width:1100px) and (min-aspect-ratio:1/1) and (pointer:coarse){#sound input[type=range]{width:72px}footer{margin-left:234px}}
 /* 学年の選択と地図記号の図 */
 #gsel{font-size:15px;font-weight:700;min-height:44px;padding:4px 6px}
@@ -358,4 +353,19 @@ body:not(.play) :is(#controls,#zoom,#cover,#card) rt{display:none}
 @media(max-width:699px){#quiz.done:not(:has(.models)) #qa button:not(.yes,.no){display:none}}
 #quiz.free .qk{display:none}
 @media(max-width:699px),(max-width:820px) and (min-aspect-ratio:1/1){.hard .gr{flex-wrap:wrap;gap:4px 8px}.hard .gr small{flex-basis:100%;margin:0}.qfig{width:84px;height:84px;padding:6px}}
-.hard label{display:grid}#log .row label{width:86px;white-space:nowrap}#log .row select{flex:1 1 90px;width:auto;min-width:0;max-width:136px}
+.hard label{display:grid}
+/* 記録: 4つのタブ。タブを変えてもカードの大きさが変わらないように、高さを決めておく */
+#menu.log .box{height:min(100%,940px)}.log #log{flex:1 1 auto}
+#ltabs{position:sticky;top:0;z-index:1;display:grid;grid-template-columns:repeat(4,1fr);margin-bottom:12px;background:var(--panel)}#ltabs button{min-height:52px;padding:0 4px;font-size:18px;border-radius:0;margin-left:-1px}#ltabs button:first-child{border-radius:4px 0 0 4px;margin-left:0}#ltabs button:last-child{border-radius:0 4px 4px 0}
+#ltabs [aria-selected=true]{background:var(--sel);border-color:var(--on);color:#fff;z-index:1}
+.ln{margin:0 0 6px;font-size:17px;color:var(--sub)}.ln b{font:36px/1.4 var(--disp);color:#fff}#ctop b{color:var(--gold)}
+.lp:not([hidden]){display:grid;gap:8px 28px;align-items:start}.lp canvas{display:block;width:min(100%,44dvh);aspect-ratio:17618/17689;justify-self:center}#lmap{cursor:pointer}
+#log ul{list-style:none;margin:0;padding:0;font-size:16px}#log li{display:flex;gap:4px 12px;justify-content:space-between;align-items:baseline;padding:5px 2px;border-bottom:1px solid var(--line);break-inside:avoid}#log li small{flex:none;color:var(--sub);font-size:14px}
+#clist b{color:var(--gold)}#clist.many{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:0 12px}#clist.many small{display:none}#clist.many li{padding:3px 0;border:0;font-size:15px}
+#lkey{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:16px}#lkey>span{display:flex;align-items:center;gap:6px}#lpref h3{margin:0;font:20px/1.8 var(--disp)}#lpref li{padding:3px 2px}#lpref p{margin:0;font-size:15px;line-height:2;color:var(--sub)}#lpref .ok small{color:#7fe3ab}#lpref .ng small{color:#ff9d86}#log .note{font-size:14px;line-height:1.9}
+#logtop{display:flex;flex-wrap:wrap;gap:0 36px}#lkind .od{grid-template-columns:176px 1fr 40px;padding:6px 0;font-size:16px;break-inside:avoid}#lkind .od>span:first-child{text-align:left;white-space:nowrap}#lkind .od>span:last-child{text-align:right;color:var(--sub)}#lkind .lb{display:flex;align-items:center;gap:8px}#lkind u{flex:none;height:12px;border-radius:2px;background:#5aa9e6}#lend{display:flex;gap:10px 24px;align-items:center;justify-content:space-between;margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}#lend button{flex:none;width:220px;padding:0 6px}
+@media(min-width:700px){#lweak,#lkind,#lpref ul{columns:2;column-gap:32px}#lp-known{grid-template-columns:auto minmax(0,1fr)}#lp-known{grid-template-rows:auto 1fr}#lp-known canvas{width:min(46vw,34dvh);grid-row:1/3}#lpref{grid-column:1/-1}}@media(min-width:700px) and (max-aspect-ratio:1/1){#clist:not(.many){columns:2;column-gap:32px}}
+@media(min-width:821px) and (min-aspect-ratio:1/1){.lp:not([hidden]){grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto 1fr}.lp canvas,#lp-known canvas{width:min(39vw,100dvh - 190px,620px);grid-row:1/3}#lp-known{grid-template-rows:auto 1fr auto}#lnote{grid-area:3/1;width:0;min-width:100%}#lpref{grid-area:2/2/4/3}#lkind{columns:3;column-gap:26px}#lkind .od{grid-template-columns:158px 1fr 36px;padding:4px 0;font-size:14px}}
+@media(max-width:699px){#ltabs button{font-size:15px}.lp canvas{width:min(100%,360px)}#lend{flex-direction:column;align-items:stretch}#lend button{width:100%}#lkind .od{grid-template-columns:156px 1fr 38px;font-size:14px}}
+/* メニューの設定: 名前を左、切りかえを右にそろえる */
+#mset{margin:14px 0 18px}#mset>*{border-top:1px solid var(--line)}#mset>:last-child{border-bottom:1px solid var(--line)}#mset .row{margin:0;min-height:56px}#mset .row label{flex:1;width:auto;font-size:17px}#mset .row>label::after{height:56px}#mset #msnd{margin:0;padding:4px 0}#msnd #sound{width:100%}#msnd #sound .lg{margin-right:auto;font-size:17px;color:#fff}

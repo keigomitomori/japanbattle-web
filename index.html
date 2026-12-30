@@ -68,28 +68,13 @@
 <div id="quiz" role="dialog" aria-labelledby="qq" hidden></div>
 <div id="menu" role="dialog" aria-modal="true" aria-label="遊び方" hidden></div>
 <div id="pages" hidden>      <!-- メニューから開く画面の中身。開くときに #menu へ移し、閉じるときに戻す -->
-  <section id="log" hidden><div class="cols">
-    <div id="logtop"></div>
-    <button id="lrev" class="main"></button>
-    <h2>クリアした都道府県</h2>
-    <div id="ctop"></div>
-    <canvas id="cmap" aria-label="クリアした都道府県を金色にした日本地図"></canvas>
-    <ul id="clist"></ul>
-    <h2>都道府県ごとの習熟度</h2>
-    <div id="lkey"></div>
-    <canvas id="lmap" aria-label="習熟度で色分けした日本地図"></canvas>
-    <p class="note" id="lpref"></p>
-    <h2>問題の種類ごとの正答率</h2>
-    <div id="lkind"></div>
-    <h2>間違えたままの問題<span id="lwn"></span></h2>
-    <ul id="lweak"></ul>
-    <h2>設定</h2>
-    <div class="row"><label for="lruby">ふりがな</label><input type="checkbox" role="switch" class="sw" id="lruby"></div>
-    <div class="row"><label for="lgrade">問題の学年</label><select id="lgrade"></select></div>
-    <div class="row"><label for="lhard">問題の難しさ</label><select id="lhard"></select></div>
-    <p class="note">「覚えた」は、日をあけて2回以上正解した問題が4問以上あり、間違えたままの問題がない県です。間違えた問題は同じ日にもう一度、正解すると翌日、3日後、7日後の順に復習に出ます。記録はこのブラウザの中だけに残ります。「記録を消す」を押すと、クリアした都道府県の記録も消えます。</p>
-    <button id="lclear" class="danger">記録を消す</button>
-  </div>  </section>
+  <section id="log" hidden>
+    <div id="ltabs" role="tablist" aria-label="記録の種類"></div>
+    <div id="lp-clear" class="lp" role="tabpanel" aria-labelledby="lt-clear"><canvas id="cmap" aria-label="クリアした都道府県を金色にした日本地図"></canvas><div><p id="ctop" class="ln"></p><ul id="clist"></ul></div></div>
+    <div id="lp-known" class="lp" role="tabpanel" aria-labelledby="lt-known"><canvas id="lmap" aria-label="習熟度で色分けした日本地図"></canvas><div><p id="ktop" class="ln"></p><div id="lkey"></div></div><p class="note" id="lnote"></p><div id="lpref"></div></div>
+    <div id="lp-miss" role="tabpanel" aria-labelledby="lt-miss"><p id="lwn" class="ln"></p><ul id="lweak"></ul><p class="note" id="lmiss"></p></div>
+    <div id="lp-rate" role="tabpanel" aria-labelledby="lt-rate"><div id="logtop"></div><div id="lkind"></div><div id="lend"><p class="note"></p><button id="lclear" class="danger">記録を消す</button></div></div>
+  </section>
   <section id="rule" hidden><div id="rl">
     <div id="presets"></div>
     <h2>こまかく<ruby>変<rt>か</rt></ruby>える</h2>

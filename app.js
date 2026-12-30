@@ -26,7 +26,7 @@ const PRESETS = [
 
 /* ---------- 保存(この端末だけ) ---------- */
 let saved = {}; try { saved = JSON.parse(localStorage.getItem('todofuken-battle') || '{}'); } catch { }
-const S = { rules: clone(DEFAULT_RULES), unit: saved.unit === 'region' ? 'region' : 'pref', speed: [1, 3, 10, 50].includes(saved.speed) ? saved.speed : 3, bgm: saved.bgm !== false, se: saved.se !== false, vol: Number.isFinite(saved.vol) ? clamp(saved.vol, 0, 100) : 60, me: Number.isInteger(saved.me) && M.prefs[saved.me] ? saved.me : -1, ruby: saved.ruby !== false, hard: [1, 2, 3].includes(saved.hard) && (saved.hv || saved.hard !== 2) ? saved.hard : 1, hv: 1, grade: [4, 5, 6].includes(saved.grade) ? saved.grade : 4 };      // hv: 初期設定が「むずかしい」だったころの保存と見分ける印。印のない「むずかしい」は「ふつう」にする
+const S = { rules: clone(DEFAULT_RULES), unit: saved.unit === 'region' ? 'region' : 'pref', speed: [1, 3, 10, 50].includes(saved.speed) ? saved.speed : 3, bgm: saved.bgm !== false, se: saved.se !== false, vol: Number.isFinite(saved.vol) ? clamp(saved.vol, 0, 100) : 60, me: Number.isInteger(saved.me) && M.prefs[saved.me] ? saved.me : -1, ruby: saved.ruby !== false, miss: saved.miss !== false, hard: [1, 2, 3].includes(saved.hard) && (saved.hv || saved.hard !== 2) ? saved.hard : 1, hv: 1, grade: [4, 5, 6].includes(saved.grade) ? saved.grade : 4 };      // hv: 初期設定が「むずかしい」だったころの保存と見分ける印。印のない「むずかしい」は「ふつう」にする
 const HARD = [, ['ふつう', '{基本|きほん}が{中心|ちゅうしん}。むずかしい{問題|もんだい}も{少|すこ}し'], ['むずかしい', 'むずかしい{問題|もんだい}が{中心|ちゅうしん}。{最難関|さいなんかん}も{少|すこ}し'], ['{最難関|さいなんかん}', 'むずかしい{問題|もんだい}と{最難関|さいなんかん}が{半分|はんぶん}ずつ']];
 const GRADE = { 4: '{都道府県|とどうふけん}・{地図|ちず}・{気候|きこう}・{農業|のうぎょう}', 5: '{工業|こうぎょう}・{貿易|ぼうえき}・{環境|かんきょう}・{歴史|れきし}', 6: '{政治|せいじ}・{世界|せかい}・{戦後|せんご}の{歴史|れきし}' };      // 学年ごとの出題範囲(割合は quiz.js の GRADES)
 let mode = 'auto', P = null, quiz = null;        // P: 県を選んで遊ぶモードの1試合分の状態 / quiz: 出題中の問題
@@ -197,11 +197,12 @@ function reset() {
   epoch++; quiz = null; cam = null; $('quiz').hidden = true; setVol(); P = playing() ? { gauge: 1, asked: 0, right: 0, rev: 0, down: false, log: [], prefs: [], keys: [] } : null; running = started = ended = fast = false; acc = calm = freeze = 0; hits = new Set(); flashes = []; dying = []; labels = new Map(); outKey = ''; clearFx();
   sim = new Sim(M, { seed: +$('seed').value || 1, unit: playing() ? 'pref' : S.unit, rules: liveRules() }); color = palette(sim); buildRank(); placeLabels(); panel(); fitRank(); stale = true; music(); buttons();
 }
-function buttons() { $('play').innerHTML = Z.ruby(ended || sim.winner >= 0 ? 'もう{一度|いちど}' : running ? '{一時停止|いちじていし}' : started ? '{再開|さいかい}' : '{対戦開始|たいせんかいし}'); $('skip').disabled = fast || sim.winner >= 0; $('again').disabled = !started;
+const NEXT = '{次|つぎ}の{対戦|たいせん}へ';      // 対戦が終わってからの道は1本: 優勝画面 →「次の対戦へ」→ 確認のカード →「対戦開始」
+function buttons() { $('play').innerHTML = Z.ruby(ended || sim.winner >= 0 ? NEXT : running ? '{一時停止|いちじていし}' : started ? '{再開|さいかい}' : '{対戦開始|たいせんかいし}'); $('skip').disabled = fast || sim.winner >= 0; $('again').disabled = !started;
   const idle = !running && !fast; $('play').classList.toggle('main', idle); document.body.classList.toggle('idle', idle && started); }      // 黄色の塗りは「いま押してほしい1つ」だけ。止まっているときは対戦ボタン、動いているときはクイズ
 function start() {
   audio();
-  if (sim.winner >= 0) { newSeed(); reset(); menu('ready'); return; }      // もう一度: 最初の状態にもどして、確認のカードを出す。「対戦開始」を押すまで始めない
+  if (sim.winner >= 0) { newSeed(); reset(); menu('ready'); return; }      // 次の対戦へ: 最初の状態にもどして、確認のカードを出す。「対戦開始」を押すまで始めない
   if (!started) { started = true; const slow = S.speed <= 3; if (slow) { const e = epoch; freeze = performance.now() + 2600; cover(P ? `<div class="a">${full(S.me)}で{IN}</div><div class="z">バトルロワイヤル</div><div class="s">${Z.ruby('クイズに{答|こた}えて、{最後|さいご}まで{残|のこ}ろう')}</div>`.replace('{IN}', Z.ruby('{出陣|しゅつじん}！')) : `<div class="a">${$('unitname').textContent}</div><div class="z">バトルロワイヤル</div><div class="s">最後に残るのは、どこ？</div>`); play('opening'); setTimeout(() => e === epoch && !ended && hideCover(), 2400); } }
   running = true; music(); buttons(); keep();
 }
@@ -251,8 +252,8 @@ function finish() {                          // 一瞬の静けさ → 優勝
   if (P) { P.over = true; unkeep(); }
   running = false; fast = false; if (snd) snd.music(null); buttons(); placeLabels(); const e = epoch;
   setTimeout(() => { if (e !== epoch) return; ended = true; clearFx(); const w = sim.winner;
-    cover(`<div class="w">優勝</div><div class="x" style="color:${css(color[w])}">${full(w)}</div>${P?.won ? `<div class="cl">${rb(P.isNew ? `♛ {初|はじ}めてクリア！（${cleared()} / 47）` : `♛ ${clears[w].n}{回目|かいめ}のクリア！`)}</div>` : ''}<div class="s">${P ? result() : sim.judged ? 'これ以上攻め込める場所がないため、領土数で決着しました' : `${sim.battles.toLocaleString()}回の戦いを制しました`}</div><div class="act"><button class="main" id="w1">${rb('もう{一度|いちど}')}</button>${P ? `<button id="w4"></button><button id="w3">${rb('{県|けん}を{選|えら}び{直|なお}す')}</button>` : ''}<button id="w2">${P ? rb('{記録|きろく}を{見|み}る') : '地図と順位を見る'}</button></div>`, true);
-    $('w1').onclick = start; $('w2').onclick = () => P ? menu('log') : hideCover(); if (P) { $('w3').onclick = () => menu('pref'); $('w4').onclick = review; winRev(); } $('w1').focus({ preventScroll: true }); play('win'); music(); buttons(); }, 900);
+    cover(`<div class="w">優勝</div><div class="x" style="color:${css(color[w])}">${full(w)}</div>${P?.won ? `<div class="cl">${rb(P.isNew ? `♛ {初|はじ}めてクリア！（${cleared()} / 47）` : `♛ ${clears[w].n}{回目|かいめ}のクリア！`)}</div>` : ''}<div class="s">${P ? result() : sim.judged ? 'これ以上攻め込める場所がないため、領土数で決着しました' : `${sim.battles.toLocaleString()}回の戦いを制しました`}</div><div class="act"><button class="main" id="w1">${rb(NEXT)}</button>${P ? '' : '<button id="w2">地図と順位を見る</button>'}</div>`, true);
+    $('w1').onclick = start; if (!P) $('w2').onclick = hideCover; $('w1').focus({ preventScroll: true }); play('win'); music(); buttons(); }, 900);
 }
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000 || 0); last = now;
@@ -358,9 +359,8 @@ function spot() {                            // いま戦っている境目か�
   const last = P.prefs.at(-1), prev = P.prefs.at(-2), g = Z.weighted([...by.values()], g => Math.sqrt(g.v) * (g.p === last ? .08 : g.p === prev ? .4 : 1)), cell = Z.weighted(g.cs, x => x[1])[0];
   return { p: g.p, cell, guard: lost.has(cell) || sim.home[cell] === S.me };
 }
-function ask(it, o) {                        // o: {type, cell, guard, next}
+function ask(it, o) {                        // o: {type, cell, guard}
   if (!quiz && tour?.e !== epoch) backTo = cam ? cam.to : { k: view.k, x: view.x, y: view.y };
-  if (o.type === 'review' && P && started && !P.over) P.keys.push(it.key);      // 対戦の途中で復習した問題も、その対戦ではもう出さない
   // far: 問題の県と、取る場所の県がちがう
   quiz = { ...Z.make(it, Z.formOf(it)), cell: -1, miss: -1, done: false, t: performance.now(), ...o, p: it.p }; quiz.far = quiz.cell >= 0 && it.p >= 0 && M.cells[quiz.cell][1] !== it.p; clearFx(); $('tip').hidden = true; setVol(); if (innerWidth <= 820) scrollTo(0, 0); play('quizIn'); sheet(); aim(); showMe();
 }
@@ -368,7 +368,7 @@ $('ask').onclick = () => { if (!P || quiz || P.gauge < 1 || !sim.count[S.me] || 
 function askRevive() {
   if (P.rev >= LIVES) { showMe(); return; } const it = nextQ(); P.keys.push(it.key); ask(it, { type: 'revive' });
 }
-const nextQ = () => location.hostname === 'localhost' && location.hash === '#write' ? Z.byKey.get(Z.where(P.keys) + ':write') : Z.next({ hard: S.hard, grade: S.grade, avoid: P.keys });      // 手元の確認用: localhost で #write を付けると、書く問題だけを出す
+const nextQ = () => location.hostname === 'localhost' && location.hash === '#write' ? Z.byKey.get(Z.where(P.keys) + ':write') : Z.next({ hard: S.hard, grade: S.grade, avoid: P.keys, review: S.miss });      // 手元の確認用: localhost で #write を付けると、書く問題だけを出す
 
 /* 漢字を書く問題: 大きな枠に1字ずつ書き、形だけで採点する(kaku.js)。3回まで書き直せる */
 const TRY = 3, canWrite = () => !!(window.Kaku && window.KAKU), WHY = { none: 'まだ{書|か}いていないよ', lost: '{線|せん}がたりないみたい', spare: '{線|せん}が{多|おお}いみたい', far: '{形|かたち}がちがうみたい' };
@@ -399,15 +399,14 @@ const models = A => `<div class="models">${A.map(x => `<span class="${x.r?.ok ? 
 function compare() {                         // 3回とも×: お手本を重ねて見せる。判定がおかしいときは自分で正解にできる
   const q = quiz; q.shown = true; $('qa').className = ''; $('qa').innerHTML = `<p class="kanji">${esc(M.prefs[q.p])}</p>${models(q.pads)}<p class="why">${rb([...new Set(q.pads.filter(x => !x.r.ok).map(x => whyText(x.r)))].join('。') + '。{青|あお}い{線|せん}がお{手本|てほん}だよ')}</p><button data-w="0" class="main">${rb('まちがえた')}</button><button data-w="1"><span>${rb('{正|ただ}しく{書|か}けていた')}</span></button>`; $('qpass').hidden = true; drawModels(q.pads); play('wrong');
 }
-const TITLE = { battle: ['{攻|せ}めるクイズ', '{守|まも}るクイズ'], revive: ['{復活|ふっかつ}クイズ'], review: ['{今日|きょう}の{復習|ふくしゅう}'] };
+const TITLE = { battle: ['{攻|せ}めるクイズ', '{守|まも}るクイズ'], revive: ['{復活|ふっかつ}クイズ'] };
 function sheet() {
   const q = quiz, b = q.type === 'battle', own = b ? sim.owner[q.cell] : -1, town = b ? M.cells[q.cell][0] : '';
   $('quiz').hidden = false; $('quiz').className = (q.guard ? 'guard' : q.type) + (q.p < 0 ? ' free' : '');
-  const goal = b ? rb(`{正解|せいかい}すると、${q.far ? 'いま{戦|たたか}っている{所|ところ}' : q.mode === 'map' || q.veil ? 'その{県|けん}の{土地|とち}' : '{白|しろ}い{丸|まる}のまわり'}を${sim.gain(S.me, GAIN[q.lv - 1])}か{所|しょ}まで${q.guard ? '{取|と}り{返|かえ}せる' : '{取|と}れる'}！${sim.gain(S.me, GAIN[q.lv - 1]) > GAIN[q.lv - 1] ? `（ふだんは${GAIN[q.lv - 1]}か{所|しょ}）` : ''}`) + (q.hide ? '' : `<br>${rb(q.far ? `ねらう{場所|ばしょ}は、いま${Z.pref(own)}の{領土|りょうど}` : `いまは${Z.pref(own)}の{領土|りょうど}`)}`) : q.type === 'revive' ? rb(`{正解|せいかい}すると、${Z.pref(S.me)}が{復活|ふっかつ}！（あと${LIVES - P.rev}{回|かい}）`) : `${q.no} / ${q.of}${rb('{問目|もんめ}')}`;      // 「正解すると…」は、問題と選択肢を先に読めるように下へ置く
+  const goal = b ? rb(`{正解|せいかい}すると、${q.far ? 'いま{戦|たたか}っている{所|ところ}' : q.mode === 'map' || q.veil ? 'その{県|けん}の{土地|とち}' : '{白|しろ}い{丸|まる}のまわり'}を${sim.gain(S.me, GAIN[q.lv - 1])}か{所|しょ}まで${q.guard ? '{取|と}り{返|かえ}せる' : '{取|と}れる'}！${sim.gain(S.me, GAIN[q.lv - 1]) > GAIN[q.lv - 1] ? `（ふだんは${GAIN[q.lv - 1]}か{所|しょ}）` : ''}`) + (q.hide ? '' : `<br>${rb(q.far ? `ねらう{場所|ばしょ}は、いま${Z.pref(own)}の{領土|りょうど}` : `いまは${Z.pref(own)}の{領土|りょうど}`)}`) : rb(`{正解|せいかい}すると、${Z.pref(S.me)}が{復活|ふっかつ}！（あと${LIVES - P.rev}{回|かい}）`);      // 「正解すると…」は、問題と選択肢を先に読めるように下へ置く
   $('quiz').innerHTML = `<div class="qh"><h2>${rb(TITLE[q.type][q.guard ? 1 : 0])}</h2><span>${rb('{難|むずか}しさ')} <b aria-label="${q.lv}">${'★'.repeat(q.lv)}${'☆'.repeat(4 - q.lv)}</b></span></div>
-    ${q.no ? `<p class="qs">${goal}</p>` : ''}
     <p class="qq" id="qq" tabindex="-1">${rb(q.q)}</p>${q.chart ? `<p class="qnote">${rb('{下|した}の{数字|すうじ}は、1{年|ねん}の{平均気温|へいきんきおん}と{降水量|こうすいりょう}です。')}</p>` : ''}${q.table ? `<ol class="qtable">${q.table.map((t, i) => `<li><i>${i + 1}${rb('{位|い}')}</i><span>${rb(t)}</span></li>`).join('')}</ol>` : ''}${q.fig ? `<div class="qfig">${Z.sign(q.fig)}</div>` : ''}${q.hints ? `<ul class="qhint">${q.hints.map(t => `<li><span>${rb(t)}</span></li>`).join('')}</ul>` : ''}<div id="qa" class="${q.chart ? 'chart' : q.signs ? 'signs' : q.long ? 'long' : ''}">${q.mode === 'choice' ? q.opts.map((o, i) => `<button data-i="${i}"${q.chart || q.signs ? ` aria-label="${q.signs ? '地図記号' : '雨温図'} ${i + 1}"` : ''}><i>${i + 1}</i>${q.chart ? Z.chart(o.g) : q.signs ? `<span class="qfig">${Z.sign(o.sign)}</span><b>${rb(o.t)}</b>` : `<span>${q.long ? o.t.split(/(?<=、)/).map(t => `<u>${rb(t)}</u>`).join('') : rb(o.t)}</span>`}</button>`).join('') : q.mode === 'write' && !canWrite() ? `<button class="main" id="qshow"><span>${rb('{答|こた}えを{見|み}る')}</span></button>` : ''}</div>
-    <button id="qpass">わからない</button>${q.no ? '' : `<p class="qs goal">${goal}</p>`}<div id="qr" role="status"></div><p class="qk"><i></i><span>${rb(q.mode === 'map' || q.veil ? '{白|しろ}い{線|せん}は、もともとの{県|けん}の{境目|さかいめ}' : '{金色|きんいろ}の{線|せん}は、もともとの{県|けん}の{境目|さかいめ}')}</span></p>`;
+    <button id="qpass">わからない</button><p class="qs goal">${goal}</p><div id="qr" role="status"></div><p class="qk"><i></i><span>${rb(q.mode === 'map' || q.veil ? '{白|しろ}い{線|せん}は、もともとの{県|けん}の{境目|さかいめ}' : '{金色|きんいろ}の{線|せん}は、もともとの{県|けん}の{境目|さかいめ}')}</span></p>`;
   $('quiz').classList.toggle('mapmode', q.mode === 'map'); $('quiz').classList.toggle('veil', !!q.veil); $('qa').onclick = e => { const t = e.target.closest('button'); if (!t || quiz.done) return; if (t.dataset.t || t.dataset.c) quiz.pad(t.dataset.t || t.dataset.c); else if (t.id === 'qshow') { quiz.pads = null; $('qa').className = ''; $('qa').innerHTML = `<p class="kanji">${esc(M.prefs[q.p])}</p><button data-w="1" class="main"><span>${rb('{書|か}けた')}</span></button><button data-w="0">${rb('まちがえた')}</button>`; $('qpass').hidden = true; } else if (t.dataset.w) settle(t.dataset.w === '1'); else { const o = q.opts[t.dataset.i]; q.pick = o; if (o.p !== undefined && (q.kind === 'name' || q.form === 1 && !o.ok)) q.miss = o.p; settle(!!o.ok); } };
   $('qpass').onclick = () => settle(false); if (q.mode === 'write' && canWrite()) writer(); $('quiz').scrollTop = 0; $('qq').focus({ preventScroll: true });
 }
@@ -417,18 +416,17 @@ function tapMap(x, y) {
 }
 function settle(ok) {
   const q = quiz; if (!q || q.done) return; q.done = true; q.ok = ok; Z.answer(q.key, ok, Date.now(), q.form || 0); let got = 0, msg = '';
-  play(ok ? 'right' : 'wrong'); if (P && q.type !== 'review') { P.asked++; if (ok) P.right++; }
+  play(ok ? 'right' : 'wrong'); P.asked++; if (ok) P.right++;
   if (q.type === 'battle' && ok) { const low = sim.rules.morale.on && sim.morale[S.me] < .45, ev = sim.boost(S.me, q.cell, sim.gain(S.me, GAIN[q.lv - 1]), HELP); q.took = ev.changes.filter(c => c[2] === S.me).map(c => c[0]); got = q.took.length; handle(ev, performance.now(), false); msg = `${got}か{所|しょ}の{領土|りょうど}を{取|と}った！ ${low ? '{士気|しき}も{上|あ}がったよ' : 'いきおいもついたよ'}`; }
-  else if (q.type === 'battle') msg = `{領土|りょうど}はへりません。${Z.forms(Z.byKey.get(q.key)).length > 1 ? 'べつの{聞|き}き{方|かた}で' : 'あとで'}、もう{一度|いちど}{出|で}るよ`;
+  else if (q.type === 'battle') msg = '{領土|りょうど}はへりません。' + (!S.miss ? '' : (Z.forms(Z.byKey.get(q.key)).length > 1 ? 'べつの{聞|き}き{方|かた}で' : 'あとで') + '、もう{一度|いちど}{出|で}るよ');
   if (q.type === 'revive') { P.rev++; if (ok) { const ev = sim.revive(S.me, sim.reviveSize(), HELP * 1.5, GUARD); got = ev.changes.length; P.log = []; P.gauge = 3; handle(ev, performance.now(), false); msg = `${got}か{所|しょ}の{領土|りょうど}で{再|さい}スタート！ ゲージも{満|まん}タン！ しばらくは{攻|せ}められにくいよ`; } else msg = P.rev < LIVES ? 'もう1{問|もん}ちょうせんできます' : 'このあとは{見学|けんがく}です'; }
-  if (q.type === 'review') { q.hit?.(ok); msg = ok ? '' : 'あとでもう{一度|いちど}{出|で}るよ'; }
   if (q.mode === 'choice') [...$('qa').children].forEach((e, i) => { e.disabled = true; e.classList.toggle('yes', !!q.opts[i].ok); e.classList.toggle('no', q.pick === q.opts[i] && !q.opts[i].ok); }); else { const A = q.pads?.some(x => x.S.length) ? q.pads : null; $('qa').className = ''; $('qa').innerHTML = `<p class="kanji">${rb(Z.pref(q.p))}</p>${A ? models(A) : ''}`; if (A) drawModels(A); }
   $('qpass').hidden = true; $('quiz').querySelector('.qs').hidden = true; $('qr').className = ok ? 'ok' : 'ng'; const map = q.miss >= 0 && q.mode === 'map' ? `えらんだのは${Z.pref(q.miss)}。` : '';
-  $('qr').innerHTML = `<b>${rb(ok ? '{正解|せいかい}！' : 'ざんねん')}</b><p>${rb(map + q.exp + (q.pick?.note || ''))}</p>${msg ? `<p class="gain">${rb(msg)}</p>` : ''}<button class="main" id="qnext">${rb(q.type === 'review' && !q.last ? '{次|つぎ}へ' : 'つづける')}</button>`;
-  $('quiz').querySelector('.qk').innerHTML = `<i></i><span>${rb('{金色|きんいろ}の{線|せん}は、もともとの{県|けん}の{境目|さかいめ}')}</span>`; $('quiz').classList.remove('mapmode'); $('quiz').classList.add('done'); $('qnext').onclick = next; $('qnext').focus({ preventScroll: true }); $('qnext').scrollIntoView({ block: 'nearest' }); dirty = true; if (q.mode === 'map' || q.veil || tall.matches) aim(); if (!$('log').hidden) drawLog(); if (q.type !== 'review') keep();
+  $('qr').innerHTML = `<b>${rb(ok ? '{正解|せいかい}！' : 'ざんねん')}</b><p>${rb(map + q.exp + (q.pick?.note || ''))}</p>${msg ? `<p class="gain">${rb(msg)}</p>` : ''}<button class="main" id="qnext">つづける</button>`;
+  $('quiz').querySelector('.qk').innerHTML = `<i></i><span>${rb('{金色|きんいろ}の{線|せん}は、もともとの{県|けん}の{境目|さかいめ}')}</span>`; $('quiz').classList.remove('mapmode'); $('quiz').classList.add('done'); $('qnext').onclick = next; $('qnext').focus({ preventScroll: true }); $('qnext').scrollIntoView({ block: 'nearest' }); dirty = true; if (q.mode === 'map' || q.veil || tall.matches) aim(); keep();
 }
 function next() {
-  const q = quiz; if (q.type === 'review') { if (q.next()) return; } else if (q.type === 'revive' && !q.ok && P.rev < LIVES) return askRevive();
+  const q = quiz; if (q.type === 'revive' && !q.ok && P.rev < LIVES) return askRevive();
   shut(); if (q.fin) finish(); else if (q.far && q.took?.length) showTook(q.took);
 }
 let tour = null; function showTook(cells) {     // 離れた県の問題に正解したとき、取った領土を見せてから元の地図へもどる
@@ -437,15 +435,10 @@ let tour = null; function showTook(cells) {     // 離れた県の問題に正�
   for (const t of [650, 1150]) setTimeout(() => { if (tour === me && e === epoch && !quiz) { for (const i of cells) flashes.push({ i, t: performance.now() }); dirty = true; } }, t);
   setTimeout(() => { if (tour !== me || e !== epoch) return; tour = null; if (!quiz && (cam ? cam.to === to : Math.abs(view.k - to.k) < 1e-6)) fly(backTo?.k ? backTo : { k: 1, x: (view.w - M.w * view.base) / 2, y: (view.h - M.h * view.base) / 2 }); }, 1900);
 }
-function shut() { const back = quiz?.back; quiz = null; $('quiz').hidden = true; setVol(); fly(backTo?.k ? backTo : { k: 1, x: (view.w - M.w * view.base) / 2, y: (view.h - M.h * view.base) / 2 }); freeze = Math.max(freeze, performance.now() + 500); meKey = ''; panel(); (P && !$('ask').disabled ? $('ask') : $('play')).focus({ preventScroll: true }); if (back) back(); }
+function shut() { quiz = null; $('quiz').hidden = true; setVol(); fly(backTo?.k ? backTo : { k: 1, x: (view.w - M.w * view.base) / 2, y: (view.h - M.h * view.base) / 2 }); freeze = Math.max(freeze, performance.now() + 500); meKey = ''; panel(); (P && !$('ask').disabled ? $('ask') : $('play')).focus({ preventScroll: true }); }
 addEventListener('keydown', e => { if (quiz && !menuOpen && !quiz.done && quiz.mode === 'choice' && /^[1-4]$/.test(e.key)) $('qa').children[e.key - 1]?.click(); });
 function result() {
   const w = sim.winner === S.me, r = w ? 1 : sim.out.find(o => o.team === S.me)?.rank; return rb((w ? 'おめでとう！' : `${Z.pref(S.me)}は${r}{位|い}`) + (P.asked ? ` クイズは${P.asked}{問中|もんちゅう}${P.right}{問|もん}{正解|せいかい}` : ''));
-}
-function winRev() { const b = $('w4'), n = Z.due().length; if (!b) return; b.hidden = !n; b.parentNode.classList.toggle('four', !!n); b.innerHTML = rb(`{今日|きょう}の{復習|ふくしゅう}（${Math.min(10, n)}{問|もん}）`); }      // 優勝画面の「今日の復習」。間違えたばかりの問題もここで復習できる
-function review() {                          // 復習: 対戦を止めて、期限の来た問題を10問まで
-  const now = Date.now(), Q = Z.due(now).slice(0, 10).map(k => Z.byKey.get(k)); if (!Q.length || quiz) return; const from = menuOpen && (page[1] || page[0] === 'log') ? page : null, won = $('cover').classList.contains('win'); audio(); closeMenu(); let i = 0, hit = 0; const again = new Set();
-  const go = () => ask(Q[i], { type: 'review', back: (from || won) && (() => { if (won) { $('cover').classList.add('on', 'win'); winRev(); if (!from) $('w1').focus({ preventScroll: true }); } if (from) menu(...from); }), no: i + 1, of: Q.length, last: i === Q.length - 1, hit: ok => { if (ok) hit++; else if (!again.has(Q[i].key)) { again.add(Q[i].key); Q.push(Q[i]); quiz.last = false; } }, next: () => { if (++i < Q.length) { go(); return true; } $('quiz').innerHTML = `<div class="qh"><h2>${rb('{復習|ふくしゅう}おわり！')}</h2></div><p class="qq">${rb(`${Q.length}{問中|もんちゅう}${hit}{問|もん}{正解|せいかい}`)}</p><button class="main" id="qnext">とじる</button>`; quiz.next = () => false; $('qnext').onclick = next; $('qnext').focus(); return true; } }); go();
 }
 
 /* クリアした(その県を選んで優勝した)都道府県。この端末のブラウザだけに保存。{ 県番号: { n: 回数, first: 初めてクリアした日時 } } */
@@ -453,15 +446,15 @@ const CLEAR = 'todofuken-clear'; let clears = {}; try { for (const [p, c] of Obj
 const saveClears = () => { try { localStorage.setItem(CLEAR, JSON.stringify(clears)); } catch { } }, cleared = () => Object.keys(clears).length;
 function addClear(p) { const c = clears[p] ||= { n: 0, first: Date.now() }; c.n++; P.isNew = c.n === 1; saveClears(); if (!$('log').hidden) drawLog(); }
 
-/* 学年と難しさ。対戦の途中でも変えられ、次の問題から効く。自分の県のパネル・県を選ぶ画面・記録の3か所をそろえる */
+/* 学年と難しさ。対戦の途中でも変えられ、次の問題から効く。自分の県のパネルと県を選ぶ画面の2か所をそろえる */
 const grades = f => Object.keys(GRADE).map(f).join('');
 $('lv').innerHTML = `<select id="gsel" aria-label="問題の学年">${grades(g => `<option value="${g}">${g}年生</option>`)}</select>` + HARD.map((h, i) => `<label><input type="radio" name="lv" value="${i}"><span>${rb(h[0])}</span></label>`).join('');
-function setHard(v) { S.hard = v; $('lhard').value = v; $('lv').querySelector(`input[value="${v}"]`).checked = true; save(); }
-function setGrade(v) { S.grade = v; $('gsel').value = $('lgrade').value = v; save(); if (!$('log').hidden) drawLog(); }
+function setHard(v) { S.hard = v; $('lv').querySelector(`input[value="${v}"]`).checked = true; save(); }
+function setGrade(v) { S.grade = v; $('gsel').value = v; save(); }
 
 /* 最初の画面 */
 function setMode(m) { mode = m; document.body.classList.toggle('play', playing()); $('me').hidden = !playing(); if (playing() && S.speed > 10) { S.speed = 3; $('speed').querySelector('[value="3"]').checked = true; } meKey = ''; reset(); }
-// たまに使うもの(記録(自動では勝率)・ルール・遊び方・最初から・音・出典)を「メニュー」にまとめる。どれも地図の上に重ねたカードで開き、左上で1つ前へ、右上で元の画面(対戦や優勝画面)へ戻る。
+// たまに使うもの(記録(自動では勝率)・ルール・遊び方・音・ふりがな・間違った問題の出し方・最初から・出典)を「メニュー」にまとめる。どれも地図の上に重ねたカードで開き、左上で1つ前へ、右上で元の画面(対戦や優勝画面)へ戻る。
 // 中身の本物(#sound・#src・#log・#rule・#odds)は、開くときに #menu へ移し、閉じるときに元の場所へ戻す
 const PAGE = { log: '{記録|きろく}', rule: 'ルール', odds: '勝率を調べる', mode: '{遊|あそ}び{方|かた}を{選|えら}ぶ', pref: '{自分|じぶん}の{県|けん}を{選|えら}ぶ' }, CHANGE = '{遊|あそ}び{方|かた}を{変|か}える', LEAVE = '{元|もと}の{画面|がめん}に{戻|もど}る'; let page = [];
 function stow() {
@@ -471,23 +464,25 @@ function stow() {
 const behind = on => { $('stage').inert = $('panel').inert = on; };      // メニューの間は、後ろのボタンに指もキーも届かないようにする
 function closeMenu() { stow(); menuOpen = false; $('menu').hidden = true; behind(false); }
 const exit = () => { closeMenu(); ($('cover').classList.contains('win') ? $('w1') : $('more')).focus({ preventScroll: true }); };
+const toggle = (id, t, on) => `<div class="row"><label for="${id}">${rb(t)}</label><input type="checkbox" role="switch" class="sw" id="${id}" ${on ? 'checked' : ''}></div>`;      // メニューのON/OFF
 function moreMenu(from) {
   menu('more'); const m = $('menu'), first = playing() ? 'log' : 'odds'; $('msnd').append($('sound')); m.querySelector('.box').append($('src'));
+  $('sruby').onchange = e => { S.ruby = e.target.checked; document.body.classList.toggle('noruby', !S.ruby); save(); }; if ($('smiss')) $('smiss').onchange = e => { S.miss = e.target.checked; save(); };
   $('mlog').onclick = () => menu(first, true); $('mrule').onclick = () => menu('rule', true); $('mhow').onclick = () => menu('mode', true); $('magain').onclick = () => { closeMenu(); $('again').click(); }; $('magain').disabled = !started;
   $({ log: 'mlog', odds: 'mlog', rule: 'mrule', mode: 'mhow' }[from] || 'mback').focus({ preventScroll: true });
 }
 $('more').onclick = () => moreMenu(); addEventListener('keydown', e => { if (e.key === 'Escape' && menuOpen) ($('pback') || $('pclose') || $('mback'))?.click(); });
 // k: 開く画面、via: メニューからたどって来たか(来たときは「1つ前へ」を出す)
 function menu(k, via = false) {
-  stow(); menuOpen = true; page = [k, via]; behind(true); const m = $('menu'), n = Z.due().length, own = ['log', 'rule', 'odds'].includes(k), bar = own || via, title = k === 'mode' && via ? CHANGE : PAGE[k]; m.hidden = false; m.className = k + (bar ? ' card page' : ['more', 'again', 'ready'].includes(k) ? ' card' : ''); m.setAttribute('aria-label', k === 'more' ? 'メニュー' : k === 'again' ? '最初からやり直す' : k === 'ready' ? 'もう一度対戦する' : Z.plain(title));
+  stow(); menuOpen = true; page = [k, via]; behind(true); const m = $('menu'), own = ['log', 'rule', 'odds'].includes(k), bar = own || via, title = k === 'mode' && via ? CHANGE : PAGE[k]; m.hidden = false; m.className = k + (bar ? ' card page' : ['more', 'again', 'ready'].includes(k) ? ' card' : ''); m.setAttribute('aria-label', k === 'more' ? 'メニュー' : k === 'again' ? '最初からやり直す' : k === 'ready' ? '次の対戦' : Z.plain(title));
   const back = started && !bar ? `<button id="mback">${rb(LEAVE)}</button>` : '', d = P && started && !P.over ? null : kepts(), box = x => { m.innerHTML = `<div class="box">${bar ? `<div class="mbar">${via ? `<button id="pback">${k === 'pref' ? rb('{遊|あそ}び{方|かた}') : 'メニュー'}</button>` : ''}<h2>${rb(title)}</h2><button id="pclose">${rb(LEAVE)}</button></div>` : title ? `<h2>${rb(title)}</h2>` : ''}${bar && !own ? `<div class="mbody">${x}</div>` : x}</div>`; if (bar) { $('pclose').onclick = exit; if (via) $('pback').onclick = () => k === 'pref' ? menu('mode', true) : moreMenu(k); } };
-  if (own) { box(''); m.firstElementChild.append($(k)); $(k).hidden = false; $(k).scrollTop = 0; if (k === 'log') drawLog(); if (k === 'rule') fitRule(); $(via ? 'pback' : 'pclose').focus({ preventScroll: true }); return; }
-  if (k === 'mode') { box(`${d ? `<button id="mcont" class="main"><b>${rb('つづきから')}</b><span>${rb(`${Z.pref(d.me)}${d.n ? `（${d.n}の{市区町村|しくちょうそん}）` : ''}　{残|のこ}り${d.alive}{都道府県|とどうふけん}`)}</span></button>` : ''}<div class="two"><button id="mplay"><b>${rb('{県|けん}を{選|えら}んで{遊|あそ}ぶ')}</b><span>${rb('クイズに{答|こた}えて、{自分|じぶん}の{県|けん}を{勝|か}たせよう')}</span></button><button id="mauto"><b>${rb('{自動|じどう}で{見|み}る')}</b><span>${rb('47{都道府県|とどうふけん}の{戦|たたか}いをながめる')}</span></button></div><div class="mf">${n ? `<button id="mrev">${rb(`{今日|きょう}の{復習|ふくしゅう}をする（${Math.min(10, n)}{問|もん}）`)}</button>` : ''}${back}<button class="fs" hidden></button></div>`); fsShow(); $('mplay').onclick = () => menu('pref', via); $('mauto').onclick = () => { closeMenu(); setMode('auto'); }; if (n) $('mrev').onclick = () => { if (!playing()) setMode(S.me < 0 ? 'auto' : 'play'); review(); }; if (d) $('mcont').onclick = resume; (d ? $('mcont') : $('mplay')).focus(); }
-  else if (k === 'more') m.innerHTML = `<div class="box"><h2>メニュー</h2><div class="mi"><button id="mlog">${playing() ? rb('{記録|きろく}') : '勝率を調べる'}</button><button id="mrule">ルール</button><button id="mhow">${rb(CHANGE)}</button></div><div id="msnd"></div><div class="mf"><button id="mback" class="main">${rb(LEAVE)}</button><button id="magain" class="danger">${rb('{最初|さいしょ}からやり{直|なお}す')}</button></div></div>`;
+  if (own) { box(''); m.firstElementChild.append($(k)); $(k).hidden = false; $(k).scrollTop = 0; if (k === 'log') { if (logPref < 0) logPref = S.me; drawLog(); } if (k === 'rule') fitRule(); $(via ? 'pback' : 'pclose').focus({ preventScroll: true }); return; }
+  if (k === 'mode') { box(`${d ? `<button id="mcont" class="main"><b>${rb('つづきから')}</b><span>${rb(`${Z.pref(d.me)}${d.n ? `（${d.n}の{市区町村|しくちょうそん}）` : ''}　{残|のこ}り${d.alive}{都道府県|とどうふけん}`)}</span></button>` : ''}<div class="two"><button id="mplay"><b>${rb('{県|けん}を{選|えら}んで{遊|あそ}ぶ')}</b><span>${rb('クイズに{答|こた}えて、{自分|じぶん}の{県|けん}を{勝|か}たせよう')}</span></button><button id="mauto"><b>${rb('{自動|じどう}で{見|み}る')}</b><span>${rb('47{都道府県|とどうふけん}の{戦|たたか}いをながめる')}</span></button></div><div class="mf">${back}<button class="fs" hidden></button></div>`); fsShow(); $('mplay').onclick = () => menu('pref', via); $('mauto').onclick = () => { closeMenu(); setMode('auto'); }; if (d) $('mcont').onclick = resume; (d ? $('mcont') : $('mplay')).focus(); }
+  else if (k === 'more') m.innerHTML = `<div class="box"><h2>メニュー</h2><div class="mi"><button id="mlog">${playing() ? rb('{記録|きろく}') : '勝率を調べる'}</button><button id="mrule">ルール</button><button id="mhow">${rb(CHANGE)}</button></div><div id="mset"><div id="msnd"></div>${toggle('sruby', 'ふりがな', S.ruby)}${playing() ? toggle('smiss', '{間違|まちが}った{問題|もんだい}を{出|で}やすくする', S.miss) : ''}</div><div class="mf"><button id="mback" class="main">${rb(LEAVE)}</button><button id="magain" class="danger">${rb('{最初|さいしょ}からやり{直|なお}す')}</button></div></div>`;
   else if (k === 'again') { m.innerHTML = `<div class="box"><h2>${rb('{最初|さいしょ}からやり{直|なお}す？')}</h2><p>${rb('いまの{対戦|たいせん}は{消|き}えて、{元|もと}に{戻|もど}せません。')}</p><div class="mf"><button id="mback" class="main">${rb('{対戦|たいせん}をつづける')}</button><button id="mredo" class="danger">${rb('{最初|さいしょ}からやり{直|なお}す')}</button></div></div>`; $('mredo').onclick = () => { closeMenu(); restart(); $('play').focus({ preventScroll: true }); }; $('mback').focus(); }
-  else if (k === 'ready') {                  // 「もう一度」の続き。同じ場所を続けて2回押しても始まらないように、出てすぐの「対戦開始」は効かなくする
-    const t = performance.now(); m.innerHTML = `<div class="box"><h2>${rb(P ? `${Z.pref(S.me)}で、もう{一度|いちど}` : 'もう{一度|いちど}{対戦|たいせん}する')}</h2><p>${rb('「{対戦開始|たいせんかいし}」を{押|お}すと{始|はじ}まります。')}</p><div class="mf"><button id="rgo" class="main">${rb('{対戦開始|たいせんかいし}')}</button>${P ? `<button id="rpref">${rb('{県|けん}を{選|えら}び{直|なお}す')}</button>` : ''}<button id="mback">とじる</button></div></div>`;
-    $('rgo').onclick = () => { if (performance.now() - t > 700) { closeMenu(); start(); } }; if (P) $('rpref').onclick = () => menu('pref'); $('mback').onclick = () => { closeMenu(); $('play').focus({ preventScroll: true }); }; $('rgo').focus(); return;
+  else if (k === 'ready') {                  // 「次の対戦へ」の続き。同じ場所を続けて2回押しても始まらないように、出てすぐの「対戦開始」は効かなくする
+    const t = performance.now(); m.innerHTML = `<div class="box"><h2>${rb(P ? `${Z.pref(S.me)}で{対戦|たいせん}する` : '次の対戦')}</h2><div class="mf"><button id="rgo" class="main">${rb('{対戦開始|たいせんかいし}')}</button>${P ? `<button id="rpref">${rb('{県|けん}を{選|えら}び{直|なお}す')}</button>` : '<button id="mback">とじる</button>'}</div></div>`;
+    $('rgo').onclick = () => { if (performance.now() - t > 700) { closeMenu(); start(); } }; if (P) $('rpref').onclick = () => { menu('pref'); $('mmode').onclick = () => menu('ready'); }; else $('mback').onclick = () => { closeMenu(); $('play').focus({ preventScroll: true }); }; $('rgo').focus(); return;
   }
   else { const col = palette(new Sim(M, {})), ST = ['', '', '<em>★</em>', '']; box(`<fieldset class="hard" aria-label="問題の学年と難しさ"><div class="gr"><b>${rb('{問題|もんだい}の{学年|がくねん}')}</b>${grades(g => `<label><input type="radio" name="grade" value="${g}" ${+g === S.grade ? 'checked' : ''}><span>${rb(g + '{年|ねん}')}</span></label>`)}<small id="gnote">${rb(GRADE[S.grade])}</small></div>${HARD.map((h, i) => `<label><input type="radio" name="hard" value="${i}" ${i === S.hard ? 'checked' : ''}><span><b>${rb(h[0])}</b><small>${rb(h[1])}</small></span></label>`).join('')}</fieldset><div class="prefs">${window.BattleSim.REGIONS.map((r, i) => `<div><h3>${rb(window.QUIZ.regions[i])}</h3><p>${r.prefs.map(p => `<button data-p="${p}" ${p === S.me ? 'aria-current="true"' : ''}><i class="c" style="background:${css(col[p])}"></i><span>${rb(Z.pref(p))}</span>${ST[Z.state(p)]}${clears[p] ? '<em class="cr" aria-label="クリアずみ">♛</em>' : ''}</button>`).join('')}</p></div>`).join('')}</div><div class="mf">${via ? '' : `<button id="mmode">${rb('{戻|もど}る')}</button>`}<span>${rb('★は{覚|おぼ}えた{県|けん}、♛はクリアした{県|けん}')}</span></div>`); if (!via) $('mmode').onclick = () => menu('mode'); m.querySelector('.hard').onchange = e => { if (e.target.name === 'grade') { setGrade(+e.target.value); $('gnote').innerHTML = rb(GRADE[S.grade]); } else setHard(+e.target.value); }; m.querySelector('.prefs').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.me = +b.dataset.p; save(); closeMenu(); newSeed(); setMode('play'); $('play').focus(); }; (m.querySelector('[aria-current]') || m.querySelector('.prefs button')).focus(); }
   if ($('mback')) $('mback').onclick = exit;
@@ -495,30 +490,48 @@ function menu(k, via = false) {
 $('mode').onclick = () => menu('mode');
 addEventListener('touchstart', () => { }, { passive: true });      // iPad の Safari は、これがないと押したときの見た目(:active)が変わらない
 
-/* 記録(保護者用) */
-const LC = ['#31475a', '#5aa9e6', '#3ddc84', '#ff7a5c'], LN = ['まだ', '練習中', '覚えた', '苦手']; let logPref = -1, sure = false;
+/* 記録 */
+const LC = ['#31475a', '#5aa9e6', '#3ddc84', '#ff7a5c'], LN = ['まだ', '{練習中|れんしゅうちゅう}', '{覚|おぼ}えた', '{苦手|にがて}']; let logPref = -1, sure = false;
 function paintMap(c, col) {                   // 都道府県ごとに色を塗った小さな地図
   const w = c.clientWidth, d = Math.min(2, devicePixelRatio || 1); if (!w) return null; c.width = w * d; c.height = w * M.h / M.w * d; const g = c.getContext('2d'), s = c.width / M.w; g.setTransform(s, 0, 0, s, 0, 0); const fill = (x, i) => { g.fillStyle = g.strokeStyle = col(M.cells[i][1]); g.lineWidth = 1 / s; g.fill(x.p); g.stroke(x.p); }; shape.forEach(fill); g.strokeStyle = '#050e18'; g.lineWidth = 1.6 * d / s; g.stroke(prefLines); shape.forEach((x, i) => { if (M.cells[i][5]) fill(x, i); }); g.strokeStyle = '#3f6580'; g.lineWidth = d / s; g.strokeRect(...M.inset);      // 枠の中の小さな島は、県境の線に埋もれるので塗り直す
   return [g, s, d];
 }
-function drawLog() {
-  const L = Z.log, st = M.prefs.map((_, p) => Z.state(p)), today = L.days[Z.dayKey(Date.now())] || { n: 0, ok: 0 }, all = Object.values(L.days).reduce((a, d) => [a[0] + d.n, a[1] + d.ok], [0, 0]), n = Z.due().length, pc = (a, b) => b ? Math.round(a / b * 100) + '%' : 'まだ', K = {}, has = new Set([...Z.byKey.values()].filter(i => i.g === S.grade).map(i => i.kind));      // 分野は、選んだ学年の範囲と、答えたことのあるものを出す
-  for (const k in L.items) { const it = Z.byKey.get(k); if (it) { const o = K[it.kind] ||= [0, 0]; o[0] += L.items[k].ok; o[1] += L.items[k].n; } }
-  const weak = Object.keys(L.items).filter(k => Z.byKey.has(k) && !L.items[k].last).map(k => [Z.byKey.get(k), L.items[k]]).sort((a, b) => b[1].n - b[1].ok - a[1].n + a[1].ok);
-  $('logtop').innerHTML = `<div><b>${today.n}問</b>今日（正解 ${pc(today.ok, today.n)}）</div><div><b>${all[0]}問</b>これまで（正解 ${pc(all[1], all[0])}）</div><div><b>${st.filter(x => x === 2).length}</b>覚えた都道府県 / 47</div>`;
-  $('lrev').textContent = n ? `今日の復習をする（${Math.min(10, n)}問）` : '今日の復習はありません'; $('lrev').disabled = !n || !!quiz;
-  $('lkey').innerHTML = LN.map((t, i) => `<span><i class="c" style="background:${LC[i]}"></i>${t} ${st.filter(x => x === i).length}</span>`).join('');
-  const k = paintMap($('lmap'), p => LC[st[p]]); if (k && logPref >= 0) { const [g, s, d] = k; g.strokeStyle = '#fff'; g.lineWidth = 3 * d / s; g.stroke(prefArcs[logPref]); }
-  $('lpref').innerHTML = logPref < 0 ? '地図の県を押すと、問題ごとの記録が出ます。' : `<b>${esc(M.prefs[logPref])}（${LN[st[logPref]]}）</b><br>` + Z.items[logPref].map(i => { const r = Z.rec(i.key); return `${esc(Z.label(i))} ${r ? `${r.n}問中${r.ok}問` : 'まだ'}`; }).join('、');
-  const C = Object.keys(clears).map(Number).sort((a, b) => a - b), day = t => t ? new Date(t).toLocaleDateString('ja-JP') : ''; $('ctop').innerHTML = `<b>${C.length}</b> / 47${C.length === 47 ? '　全国制覇！' : ''}`; paintMap($('cmap'), p => clears[p] ? '#ffd34d' : LC[0]);
-  $('clist').className = C.length > 12 ? 'many' : ''; $('clist').innerHTML = C.length ? C.map(p => `<li><b>♛ ${esc(M.prefs[p])}</b><small>${clears[p].n}回${clears[p].first ? `（初めて ${day(clears[p].first)}）` : ''}</small></li>`).join('') : '<li>まだありません。県を選んで優勝すると、ここに残ります</li>';
-  $('lkind').innerHTML = Object.entries(Z.KINDS).filter(([k]) => K[k] || has.has(k)).map(([k, [t]]) => `<div class="od"><span></span><i></i><span>${t}</span><span class="lb"><u style="width:calc((100% - 46px) * ${K[k] ? K[k][0] / K[k][1] : 0})"></u>${K[k] ? pc(...K[k]) : 'まだ'}</span><span>${K[k] ? K[k][1] + '問' : ''}</span></div>`).join('');
-  $('lwn').textContent = weak.length ? `（${weak.length}問）` : ''; $('lweak').innerHTML = weak.length ? weak.slice(0, 15).map(([i, r]) => `<li>${i.p < 0 ? '' : `<b>${esc(M.prefs[i.p])}</b> `}${esc(Z.label(i))}<small>${r.n}問中${r.ok}問正解</small></li>`).join('') : '<li>最後に間違えたままの問題はありません</li>';
-}
+const TABS = [['clear', 'クリア'], ['known', '{覚|おぼ}えた{県|けん}'], ['miss', '{間違|まちが}い'], ['rate', '{正答率|せいとうりつ}']]; let logTab = 'clear';      // 記録は4つのタブに分け、開いているタブだけを描く
+$('ltabs').innerHTML = TABS.map(([k, t]) => `<button role="tab" id="lt-${k}" aria-controls="lp-${k}" data-k="${k}">${rb(t)}</button>`).join('');
+function showTab(k) { logTab = k; for (const [x] of TABS) { const b = $('lt-' + x); b.setAttribute('aria-selected', x === k); b.tabIndex = x === k ? 0 : -1; $('lp-' + x).hidden = x !== k; } $('log').scrollTop = 0; if (!$('log').hidden) drawLog(); }
+$('ltabs').onclick = e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.k); };
+$('ltabs').onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { showTab(TABS[(TABS.findIndex(t => t[0] === logTab) + d + TABS.length) % TABS.length][0]); $('lt-' + logTab).focus(); } };
+const DRAW = {
+  clear() {
+    const C = Object.keys(clears).map(Number).sort((a, b) => a - b), day = t => t ? new Date(t).toLocaleDateString('ja-JP') : ''; paintMap($('cmap'), p => clears[p] ? '#ffd34d' : LC[0]);
+    $('ctop').innerHTML = `${rb('クリアした{県|けん}')} <b>${C.length}</b> / 47${C.length === 47 ? rb('　{全国制覇|ぜんこくせいは}！') : ''}`; $('clist').className = C.length > 10 ? 'many' : '';
+    $('clist').innerHTML = C.length ? C.map(p => `<li><b>♛ ${esc(M.prefs[p])}</b><small>${clears[p].n}回${clears[p].first ? `（初めて ${day(clears[p].first)}）` : ''}</small></li>`).join('') : `<li>${rb('まだありません。{県|けん}を{選|えら}んで{優勝|ゆうしょう}すると、ここに{残|のこ}ります')}</li>`;
+  },
+  known() {
+    const st = M.prefs.map((_, p) => Z.state(p)), k = paintMap($('lmap'), p => LC[st[p]]); if (k && logPref >= 0) { const [g, s, d] = k; g.strokeStyle = '#fff'; g.lineWidth = 3 * d / s; g.stroke(prefArcs[logPref]); }
+    $('ktop').innerHTML = `${rb('{覚|おぼ}えた{県|けん}')} <b>${st.filter(x => x === 2).length}</b> / 47`; $('lkey').innerHTML = LN.map((t, i) => `<span><i class="c" style="background:${LC[i]}"></i><span>${rb(t)} ${st.filter(x => x === i).length}</span></span>`).join('');
+    const done = logPref < 0 ? [] : Z.items[logPref].map(i => [i, Z.rec(i.key)]).filter(x => x[1]).sort((a, b) => a[1].last - b[1].last);      // 答えたことのある問題。間違ったままのものを先に
+    $('lpref').innerHTML = logPref < 0 ? '' : `<h3>${rb(`${Z.pref(logPref)}（${LN[st[logPref]]}）`)}</h3>${done.length ? `<ul>${done.map(([i, r]) => `<li class="${r.last ? 'ok' : 'ng'}"><span>${esc(Z.label(i))}</span><small>${r.n}問中${r.ok}問</small></li>`).join('')}</ul>` : ''}<p>${rb(`まだ{出|で}ていない{問題|もんだい} ${Z.items[logPref].length - done.length}{問|もん}`)}</p>`;
+    $('lnote').innerHTML = rb('{地図|ちず}の{県|けん}を{押|お}すと、その{県|けん}の{記録|きろく}が{出|で}ます。「{覚|おぼ}えた」は、{日|ひ}をあけて2{回|かい}{以上|いじょう}{正解|せいかい}した{問題|もんだい}が4{問|もん}{以上|いじょう}あり、{間違|まちが}ったままの{問題|もんだい}がない{県|けん}です。');
+  },
+  miss() {
+    const L = Z.log.items, W = Object.keys(L).filter(k => Z.byKey.has(k) && !L[k].last).map(k => [Z.byKey.get(k), L[k]]).sort((a, b) => b[1].n - b[1].ok - a[1].n + a[1].ok), max = innerWidth >= 700 && innerHeight > innerWidth ? 30 : 20;
+    $('lwn').innerHTML = `<b>${W.length}</b> ${rb('{問|もん}')}${W.length > max ? rb(`（{多|おお}く{間違|まちが}えた{順|じゅん}に${max}{問|もん}）`) : ''}`;
+    $('lweak').innerHTML = W.length ? W.slice(0, max).map(([i, r]) => `<li><span>${i.p < 0 ? '' : `<b>${esc(M.prefs[i.p])}</b> `}${esc(Z.label(i))}</span><small>${r.n}問中${r.ok}問</small></li>`).join('') : `<li>${rb('{間違|まちが}ったままの{問題|もんだい}はありません')}</li>`;
+    $('lmiss').innerHTML = rb(`{正解|せいかい}すると、ここから{消|き}えます。${S.miss ? 'これからの{対戦|たいせん}で{出|で}やすくなっています。' : ''}メニューの「{間違|まちが}った{問題|もんだい}を{出|で}やすくする」で{変|か}えられます。`);
+  },
+  rate() {      // 種類は、選んだ学年の範囲と、答えたことのあるものを出す
+    const L = Z.log, today = L.days[Z.dayKey(Date.now())] || { n: 0, ok: 0 }, all = Object.values(L.days).reduce((a, d) => [a[0] + d.n, a[1] + d.ok], [0, 0]), pc = (a, b) => b ? Math.round(a / b * 100) + '%' : 'まだ', K = {}, has = new Set([...Z.byKey.values()].filter(i => i.g === S.grade).map(i => i.kind));
+    for (const k in L.items) { const it = Z.byKey.get(k); if (it) { const o = K[it.kind] ||= [0, 0]; o[0] += L.items[k].ok; o[1] += L.items[k].n; } }
+    $('logtop').innerHTML = [['{今日|きょう}', today.ok, today.n], ['これまで', all[1], all[0]]].map(([t, a, b]) => `<p class="ln">${rb(t)} <b>${pc(a, b)}</b>${b ? rb(`（${b}{問|もん}）`) : ''}</p>`).join('');
+    $('lkind').innerHTML = Object.entries(Z.KINDS).filter(([k]) => K[k] || has.has(k)).map(([k, [t]]) => `<div class="od"><span>${t}</span><span class="lb"><u style="width:calc((100% - 52px) * ${K[k] ? K[k][0] / K[k][1] : 0})"></u>${K[k] ? pc(...K[k]) : 'まだ'}</span><span>${K[k] ? K[k][1] + '問' : ''}</span></div>`).join('');
+    $('lend').firstElementChild.innerHTML = rb('{記録|きろく}はこのブラウザの{中|なか}だけに{残|のこ}ります。{消|け}すと、4つのタブの{記録|きろく}が{全部|ぜんぶ}{消|き}えます。');
+  },
+}, drawLog = () => DRAW[logTab]();
 $('lmap').onclick = e => { const r = $('lmap').getBoundingClientRect(), x = (e.clientX - r.left) / r.width * M.w, y = (e.clientY - r.top) / r.height * M.h; cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); const i = shape.findIndex(s => cx.isPointInPath(s.p, x, y)); cx.restore(); logPref = i < 0 ? -1 : M.cells[i][1]; drawLog(); };
-$('lrev').onclick = review; $('lruby').checked = S.ruby; $('lruby').onchange = e => { S.ruby = e.target.checked; document.body.classList.toggle('noruby', !S.ruby); save(); }; $('lhard').innerHTML = HARD.slice(1).map((h, i) => `<option value="${i + 1}">${Z.plain(h[0])}</option>`).join(''); $('lhard').onchange = e => setHard(+e.target.value); $('lgrade').innerHTML = grades(g => `<option value="${g}">${g}年生</option>`); $('lgrade').onchange = e => setGrade(+e.target.value); $('lv').onchange = e => (e.target.id === 'gsel' ? setGrade : setHard)(+e.target.value); setHard(S.hard); setGrade(S.grade);
+$('lv').onchange = e => (e.target.id === 'gsel' ? setGrade : setHard)(+e.target.value); setHard(S.hard); setGrade(S.grade); showTab(logTab);
 $('lclear').onclick = () => { if (!sure) { sure = true; $('lclear').textContent = '本当に全部消す（元に戻せません）'; setTimeout(() => { sure = false; $('lclear').textContent = '記録を消す'; }, 4000); return; } Z.clear(); clears = {}; saveClears(); sure = false; $('lclear').textContent = '記録を消す'; drawLog(); };
-new ResizeObserver(() => { if (!$('log').hidden) drawLog(); }).observe($('lmap'));
+{ const o = new ResizeObserver(() => { if (!$('log').hidden) drawLog(); }); o.observe($('lmap')); o.observe($('cmap')); }
 
 newSeed(); drawRules(); setMode('auto'); resize(); menu('mode');
 new ResizeObserver(() => { resize(); }).observe($('stage')); new ResizeObserver(fitRank).observe($('war')); new ResizeObserver(fitRule).observe($('rule')); document.fonts?.ready.then(fitRule); addEventListener('resize', () => { buildRank(); outKey = ''; panel(); fitRank(); });
