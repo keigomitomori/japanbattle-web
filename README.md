@@ -25,6 +25,7 @@ python3 -m http.server 8347
 node tools/check.mjs
 node tools/check-quiz.mjs
 node tools/check-kaku.mjs
+node tools/check-yomi.mjs   # ふりがな（Mac だけ）
 ```
 
 ## 出典

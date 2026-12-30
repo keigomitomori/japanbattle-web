@@ -45,21 +45,21 @@
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(log)); } catch { } };
   const midnight = t => new Date(t).setHours(0, 0, 0, 0), dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const rec = k => log.items[k];
-  function answer(key, ok, now = Date.now()) {
-    const r = log.items[key] ||= { n: 0, ok: 0, box: 0, due: 0, last: 0 }; r.n++;
+  function answer(key, ok, now = Date.now(), form = 0) {
+    const r = log.items[key] ||= { n: 0, ok: 0, box: 0, due: 0, last: 0 }, m = r.m ?? (r.last ? 1 : 0); r.n++; r.f = form; r.m = ok ? m | 1 << form : m & ~(1 << form);
     if (ok) { r.ok++; if (r.due <= now) { r.box = Math.min(r.box + 1, WAIT.length); r.due = midnight(midnight(now) + WAIT[r.box - 1] * DAY + DAY / 2); } }   // 翌日 → 3日後 → 7日後 …
     else { r.box = 0; r.due = now; }
     r.last = ok ? 1 : 0; const d = log.days[dayKey(now)] ||= { n: 0, ok: 0 }; d.n++; if (ok) d.ok++; save();
   }
   const isDue = (k, now = Date.now()) => { const r = rec(k); return !!r && r.due <= now; };
-  const due = (now = Date.now()) => Object.keys(log.items).filter(k => byKey.has(k) && isDue(k, now)).sort((a, b) => log.items[a].due - log.items[b].due);
+  const due = (now = Date.now()) => Object.keys(log.items).filter(k => byKey.has(k) && isDue(k, now)).sort((a, b) => { const x = log.items[a], y = log.items[b]; return x.last - y.last || x.box - y.box || x.due - y.due; });      // 最後に間違えた問題 → まだあまり覚えていない問題 → 期限の古い問題
   const state = p => { const I = items[p], seen = I.filter(i => rec(i.key)); if (!seen.length) return 0; if (seen.some(i => !rec(i.key).last)) return 3; return seen.filter(i => rec(i.key).box >= 2).length >= 4 ? 2 : 1; };   // 0まだ 1練習中 2覚えた 3苦手
 
   const MIX = { 1: [25, 55, 20, 0], 2: [0, 20, 60, 20], 3: [0, 10, 45, 45] };       // 難しさの設定ごとに、★1〜4をどの割合(%)で出すか。ふつう=最難関は出さない、むずかしい=★3が中心、最難関=★3と★4が半分ずつ
-  // どの県の問題を出すか。攻める場所とは関係なく全国から選ぶ。最近出た県(recent: 答えた問題の鍵)はさけ、まだ1問も答えていない県と、復習の来た県を出やすくする
+  // どの県の問題を出すか。攻める場所とは関係なく全国から選ぶ。最近出た県(recent: 答えた問題の鍵)はさけ、まだ1問も答えていない県を出やすくする
   function where(recent = []) {
     const near = new Set(recent.slice(-30).map(k => parseInt(k)));
-    return weighted(items.map((_, p) => p), p => (near.has(p) ? .02 : 1) * (items[p].some(i => isDue(i.key)) || !items[p].some(i => rec(i.key)) ? 2 : 1));
+    return weighted(items.map((_, p) => p), p => (near.has(p) ? .02 : 1) * (items[p].some(i => rec(i.key)) ? 1 : 2));
   }
   // 遊ぶ人から見て同じ問題かどうかの目印。「理由」や順位表は同じものが何県分もあり、「○○県にある市は？」は答えだけちがうものがあるので、鍵ではなく画面に出る文でくらべる
   const faces = new Map();
@@ -68,14 +68,27 @@
     if (it.kind === 'name' || it.kind === 'hint') f = it.key; else if (it.kind === 'table') f = 'table:' + top.indexOf(src.table(it.p)[it.i]); else { const q = make(it); f = plain(q.q) + (q.fig || ''); }
     faces.set(it.key, f); return f;
   }
-  function choose(p, { hard = 1, grade = 4, avoid = [] } = {}) {      // 学年 → ★ → 種類 → 問題の順に選ぶ。間違えた問題と、まだ出ていない問題は出やすい。avoid(この対戦で出た問題の鍵)と同じ問題は出さない
-    const G = GRADES[grade], w = [...MIX[hard]]; if (grade > 4) { w[1] += w[0]; w[0] = 0; }      // 5年・6年では★1(県名など)のかわりに★2を出す
-    const past = avoid.map(k => byKey.get(k)).filter(Boolean), seen = new Set(past.map(face)), kinds = past.slice(-2).map(i => i.kind), late = new Set(avoid.slice(-6));
-    const all = [...items[p], ...more].filter(i => G[i.g] && w[i.lv - 1]), fresh = all.filter(i => !seen.has(face(i))), pool = fresh.length ? fresh : all.filter(i => !late.has(i.key));      // 全部出しきったときだけ、直前の6問以外からもう一度出す
+  // 1回の対戦で出さない問題を決める目印。聞き方がちがっても同じこと(「房総半島」など)を聞く問題は、同じものとして扱う
+  const idsOf = new Map(), ids = it => { let a = idsOf.get(it.key); if (!a) { const t = it.kind === 'lead' && src.lead(it.p)[it.i], n = t ? `${t.name}の${t.unit}1` : subject(it)?.id; idsOf.set(it.key, a = [face(it), ...(n ? ['n:' + plain(n)] : [])]); } return a; };
+  const levels = (hard, grade) => { const w = [...MIX[hard]]; if (grade > 4) { w[1] += w[0]; w[0] = 0; } return w; };      // 5年・6年では★1(県名など)のかわりに★2を出す
+  function choose(p, { hard = 1, grade = 4, avoid = [], cell } = {}) {      // 学年 → ★ → 種類 → 問題の順に選ぶ。まだ出ていない問題は出やすい。avoid(この対戦で出た問題の鍵)と同じ問題は出さない。cell: 学年と★を先に決めてあるとき
+    const G = GRADES[grade], w = levels(hard, grade);
+    const past = avoid.map(k => byKey.get(k)).filter(Boolean), seen = new Set(past.flatMap(ids)), kinds = past.slice(-2).map(i => i.kind), late = new Set(avoid.slice(-6));
+    const all = [...items[p], ...more].filter(i => G[i.g] && w[i.lv - 1]), fresh = all.filter(i => !ids(i).some(x => seen.has(x))), rest = fresh.length ? fresh : all.filter(i => !late.has(i.key)), set = cell ? rest.filter(i => i.g === cell[0] && i.lv === cell[1]) : [], pool = set.length ? set : rest;      // 全部出しきったときだけ、直前の6問以外からもう一度出す
     const g = +weighted(Object.keys(G).filter(k => pool.some(i => i.g === +k)), k => G[k]); let c = pool.filter(i => i.g === g); const other = c.filter(i => !kinds.includes(i.kind)); if (other.length) c = other;
-    const l = weighted([...new Set(c.map(i => i.lv))], l => w[l - 1]); c = c.filter(i => i.lv === l);      // 先に★を決め、復習の問題もその★の中から選ぶ(割合をくずさない)
-    const d = c.filter(i => isDue(i.key)); if (d.length && Math.random() < .4) return pick(d);
-    const k = weighted([...new Set(c.map(i => i.kind))], k => TIMES[k] || 1); return weighted(c.filter(i => i.kind === k), i => (rec(i.key) ? 1 : 3) * (i.p < 0 && D.more[i.i][3].includes(p) ? 3 : 1));       // その県と結びつきの強い問題は出やすく
+    const l = weighted([...new Set(c.map(i => i.lv))], l => w[l - 1]); c = c.filter(i => i.lv === l);
+    const k = weighted([...new Set(c.map(i => i.kind))], k => TIMES[k] || 1); return weighted(c.filter(i => i.kind === k), i => (isDue(i.key) ? .2 : rec(i.key) ? 1 : 3) * (i.p < 0 && D.more[i.i][3].includes(p) ? 3 : 1));       // その県と結びつきの強い問題は出やすく
+  }
+  // 対戦の次の1問。先に学年と★を決め(割合は復習でもくずさない)、REVIEW の割合で、その中から期限の来た問題を全国から出す(間違えた問題が先)。のこりと、期限の来た問題がないときは、新しい問題を中心に選ぶ
+  const REVIEW = .6, lvOf = Object.fromEntries([4, 5, 6].map(g => [g, [1, 2, 3, 4].filter(l => [...byKey.values()].some(i => i.g === g && i.lv === l))]));
+  function next({ hard = 1, grade = 4, avoid = [] } = {}) {
+    const G = GRADES[grade], w = levels(hard, grade), g = +weighted(Object.keys(G), k => G[k]), l = weighted(lvOf[g].filter(l => w[l - 1]), l => w[l - 1]);
+    if (Math.random() < REVIEW) {
+      const seen = new Set(avoid.map(k => byKey.get(k)).filter(Boolean).flatMap(ids)), near = new Set(avoid.slice(-3).map(k => parseInt(k)));
+      const c = due().map(k => byKey.get(k)).filter(i => i.g === g && i.lv === l && !ids(i).some(x => seen.has(x))).slice(0, 8);
+      if (c.length) return weighted(c, i => i.p >= 0 && near.has(i.p) ? .1 : 1);
+    }
+    return choose(where(avoid), { hard, grade, avoid, cell: [g, l] });
   }
 
   /* ---------- 地図記号の図(国土地理院の記号の形にならって描いたもの) ---------- */
@@ -124,7 +137,7 @@
       o.q = P + { mt: 'にある{山地|さんち}・{山脈|さんみゃく}は？', rv: 'を{流|なが}れる{川|かわ}は？', pl: 'にある{平野|へいや}・{盆地|ぼんち}・{台地|だいち}は？', lk: 'にある{湖|みずうみ}や{沼|ぬま}は？', sea: 'が{面|めん}している{海|うみ}や{海岸|かいがん}は？' }[g[0]]; set({ t: g[1] }, shuffle(bad).slice(0, 3).map(x => ({ t: x[1], note: at(x) }))); o.exp = `${g[1]}：${g[3]}`;
     }
     if (kind === 'ind') { const g = src.ind(p)[i], pool = shuffle(D.ind.filter(x => x[1] !== p && !(x[3] || []).includes(p))), seen = new Set(), bad = pool.filter(x => !seen.has(x[1]) && seen.add(x[1])).slice(0, 3); o.q = `${P}で{有名|ゆうめい}な{工業|こうぎょう}は？`; set({ t: g[0] }, bad.map(x => ({ t: x[0], note: `${x[0]}は${pref(x[1])}です。` }))); o.exp = `${g[0]}：${g[2]}`; }
-    if (kind === 'old') { const g = src.old(p)[i], pool = shuffle(D.old.filter(x => !x[2].includes(p))), c = x => near[p].has(x[1]) ? 0 : 1, bad = pool.sort((x, y) => c(x) - c(y)).slice(0, 5); o.q = `${P}の{昔|むかし}の{国名|くにめい}は？`; set({ t: g[0] }, shuffle(bad).slice(0, 3).map(x => ({ t: x[0], note: `${x[0]}は${pref(x[1])}の{昔|むかし}の{国名|くにめい}です。` }))); o.exp = g[3] || `${g[0]}は、いまの${P}のあたりです。`; }
+    if (kind === 'old') { const g = src.old(p)[i], pool = shuffle(D.old.filter(x => !x[2].includes(p))), c = x => near[p].has(x[1]) ? 0 : 1, bad = pool.sort((x, y) => c(x) - c(y)).slice(0, 5); o.q = `${P}の{昔|むかし}の{国名|こくめい}は？`; set({ t: g[0] }, shuffle(bad).slice(0, 3).map(x => ({ t: x[0], note: `${x[0]}は${pref(x[1])}の{昔|むかし}の{国名|こくめい}です。` }))); o.exp = g[3] || `${g[0]}は、いまの${P}のあたりです。`; }
     if (kind === 'why') { const g = src.why(p)[i]; o.q = g[1]; set({ t: g[2] }, g[3].map(t => ({ t }))); o.exp = g[4]; o.long = true; }
     if (kind === 'prod') {
       const t = src.prod(p)[i], r = t.top.indexOf(p), pool = shuffle(top.filter(x => x !== t && !x.top.includes(p) && !x.also?.includes(p))), bad = [...pool.filter(x => x.cls === t.cls), ...pool.filter(x => x.cls !== t.cls)].slice(0, 3);
@@ -136,6 +149,64 @@
     if (kind === 'write') { o.q = `「${D.yomi[p]}」を{漢字|かんじ}で{書|か}いてみよう`; o.mode = 'write'; o.hide = true; o.exp = where; }
     return o;
   }
+  /* ---------- 同じことの、別の聞き方 ----------
+     0 ふつう(県→名前)  1 逆から(名前→県)  2 地図で(名前→地図をタップ)  3 説明から(説明→名前)。文字の形だけで答えを覚えないよう、復習で出るたびに変える */
+  const SEA = { mt: 'がある', rv: 'が{流|なが}れる', pl: 'がある', lk: 'がある', sea: 'に{面|めん}している' }, WHAT = { mt: '{山地|さんち}・{山脈|さんみゃく}', rv: '{川|かわ}', pl: '{平野|へいや}・{盆地|ぼんち}・{台地|だいち}', lk: '{湖|みずうみ}や{沼|ぬま}', sea: '{海|うみ}や{海岸|かいがん}', land: '{場所|ばしょ}', site: '{名所|めいしょ}', craft: '{工芸品|こうげいひん}', town: '{市|し}', fest: '{祭|まつ}りや{行事|ぎょうじ}', man: '{人物|じんぶつ}', ind: '{工業|こうぎょう}' };
+  // 「説明から」に使う文。説明だけで答えが1つに決まり、答えの字が入っていないものを、1つずつ読んで選んだ。書き方は OFF と同じ「県番号:番号」、geo は D.geo の番号
+  const TELL = {
+    fact: list('0:4,5 1:1,2 3:1,2,3 4:0,1 5:1,4 6:1,4,5 7:0,2,4 8:0,1 9:0,4 10:5 11:0,1,5 12:1,2,5 13:1,2,5,6 14:0,1,5 15:1,5,6 16:1,3,6 17:0,1,5 18:0,1,7 19:1,2,6 20:2 21:2,4 23:1,3,7 24:0,2,5,6 25:0,1,4,6,7 26:1,2 27:0,1,2,3,8 28:1,2,5,6,7 29:0 30:1 31:0,1 32:2 33:1,2 34:0,1,7 35:0,1,6 36:1,3,5 37:2,7 38:0,4 39:1,3,6 40:0,1,3 41:1,4,5,6 42:0,1,5 43:1,3 44:0,1 45:1,4 46:0,2,8'),
+    town: list('0:1 2:0 4:0 5:0,1 6:0,1 7:1 8:1 9:1 10:0,1 11:0 13:0,1 14:0,1,2 15:0 17:0,1 18:0 19:1 20:0,1 21:0,1,2 22:2 23:0 25:0,1 26:0,1 27:0,1,2 28:0,1 29:0 31:0 32:0 33:2 34:0,1,2 35:0 36:0,1 37:0,1 39:0,1,2 40:0,2 41:0,2 42:0,1 43:1,2 45:0 46:0,1'),
+    fest: list('0:0 1:0 2:0 3:0 4:0,1 6:0 10:0 15:0 19:0 20:0 25:0,1 26:0 28:1 38:0 39:1 40:0 46:0'),
+    geo: new Set([0, 1, 2, 3, 4, 5, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 21, 22, 23, 24, 26, 27, 28, 30, 31, 33, 34, 35, 36, 37, 39, 40, 41, 42, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 61, 62, 68, 69, 70, 74, 75, 76, 77, 78, 80, 87, 95, 96, 100, 101, 102, 103, 107, 109, 113, 116, 121, 125, 134, 135, 136, 138, 140, 143, 144, 145, 148, 149, 152, 158, 165, 172, 174, 176, 178, 182, 183, 193, 195, 196, 200, 203, 204, 205, 206, 208, 211, 212, 213, 214, 216, 218, 219, 224, 226, 227, 230, 231]),
+    ind: list('0:3 7:1 9:1 10:0,1 11:0,1,2 12:1 13:0 14:0,1 16:0 18:1 19:0 20:0,2 21:2 22:1,3 26:1 27:0 33:1 34:2 36:1 37:2 39:0,1'),
+    man: list('2:2,3 3:0,1 5:0 6:0 7:0 8:0 10:0 11:0 12:0,1,2,3 13:1 14:0,2 20:0 21:0,1 22:0,1,2 23:0,1 24:0,1,2 25:0,1 26:0,1,2 28:0 29:0 31:0 32:0,1,2,3 33:0 34:0,1,2,3 36:0,1 37:0 38:0,1,3 40:0,2 42:0 43:0 44:0 45:0,1,2 46:0')
+  };
+  const SPAN = { '9:4': [6, 14], '16:0': [15], '18:7': [19], '23:7': [28], '24:6': [25], '34:7': [39], '35:6': [27], '38:0': [37], '45:6': [44] };      // 名所や自然のうち、となりの県にもまたがるもの。地図ではどちらをタップしても正解
+  // n 名前 / v 県へのつなぎ / d 説明 / all おもにある県 / ok 地図で正解にする県(一部だけかかる県もふくむ) / no まちがいの選択肢に出さない県 / id 同じ内容の目印 / like 「説明から」の選択肢のもと
+  function subject({ p, kind, i }) {
+    const row = (g, x) => ({ n: g[1], d: g[2], p: x ?? g[0] });
+    if (kind === 'fact') { const f = D.facts[p][i], also = f[3] || []; return { n: f[1], v: f[0] === 'craft' ? 'がつくられている' : f[0] === 'rank' ? '' : 'がある', rank: f[0] === 'rank', d: f[2], all: [p, ...SPAN[p + ':' + i] || []], ok: [p, ...SPAN[p + ':' + i] || []], no: also, id: f[1], what: WHAT[f[0]], like: () => D.facts.flatMap((F, x) => F.filter((h, j) => h[0] === f[0] && used(x, 'fact', j)).map(h => ({ n: h[1], d: h[2], p: x }))) }; }
+    if (kind === 'geo') { const g = src.geo(p)[i]; return { n: g[1], v: SEA[g[0]], d: g[3], ok: g[2], no: g[2], all: asks(g), main: !!g[4], id: g[1], what: WHAT[g[0]], like: () => D.geo.filter(h => h[0] === g[0] && !geoOff.has(h)).map(h => ({ n: h[1], d: h[3], p: h[2][0] })) }; }
+    if (D.lore[kind]) { const g = src[kind](p)[i]; return { n: g[1], v: { town: 'がある', fest: 'で{有名|ゆうめい}な', man: 'が{生|う}まれた' }[kind], d: g[2], ok: [p], no: g[3] || [], id: g[1], what: WHAT[kind], like: () => M.prefs.flatMap((_, x) => src[kind](x).filter((_, j) => used(x, kind, j)).map(h => row(h))) }; }
+    if (kind === 'ind') { const g = src.ind(p)[i]; return { n: g[0], v: 'で{有名|ゆうめい}な', d: g[2], ok: [p], no: g[3] || [], id: g[0], what: WHAT.ind, like: () => M.prefs.flatMap((_, x) => src.ind(x).filter((_, j) => used(x, 'ind', j)).map(h => ({ n: h[0], d: h[2], p: x }))) }; }
+    if (kind === 'old') { const g = src.old(p)[i]; return { n: g[0], old: true, d: g[3] || '', ok: g[2], no: g[2], id: '昔の' + g[0] }; }
+    if (kind === 'prod') { const t = src.prod(p)[i], r = t.top.indexOf(p); return { n: `${t.name}の${t.unit}`, r, t, d: '', ok: [p], no: [], id: `${t.name}の${t.unit}${r + 1}` }; }
+    if (kind === 'cap') return { n: D.caps[p][0], v: p ? 'が{県庁所在地|けんちょうしょざいち}の' : 'に{道庁|どうちょう}がある', d: '', ok: [p], no: [], id: D.caps[p][0] + 'の県庁' };
+    return null;
+  }
+  const kana = s => s.replace(/\{[^|}]+\|([^}]+)\}/g, '$1'), formsOf = new Map();
+  function forms(it) {
+    if (it.p < 0) return D.alt[it.i] ? [0, 1] : [0]; let F = formsOf.get(it.key); if (F) return F; F = [0]; const x = subject(it);
+    if (x) {
+      const leak = [it.p, ...x.ok].some(q => plain(x.n).includes(stem(q)) || kana(x.n).includes(D.yomi[q].replace(/(けん|ふ|と)$/, ''))) || it.kind === 'cap' && it.p === 12;      // 名前に答えの県名が入るもの(岡山平野など)は、逆から聞かない
+      if (!leak) F.push(1); if (TELL[it.kind]?.has(it.kind === 'geo' ? D.geo.indexOf(src.geo(it.p)[it.i]) : it.p + ':' + it.i)) F.push(3); if (!leak) F.push(2);
+    }
+    formsOf.set(it.key, F); return F;
+  }
+  // 次の聞き方: 前とちがう聞き方で、まだ正解していないものから。間違えた直後は、選択肢のない「地図で」はさける
+  function formOf(it) {
+    const r = rec(it.key), F = forms(it); if (!r || F.length < 2) return 0; const last = r.f ?? 0, m = r.m ?? (r.last ? 1 : 0);
+    let c = F.filter(f => f !== last); if (!r.last && c.some(f => f !== 2)) c = c.filter(f => f !== 2); const left = c.filter(f => !(m >> f & 1)); return pick(left.length ? left : c);
+  }
+  function other(it) {                                   // 県に結びつかない問題の、別の聞き方(quiz-src-alt.txt)。@ で始まる選択肢は地図記号の図
+    const [q, a, bad, exp] = D.alt[it.i], t = [a, ...bad], name = k => D.more.find(m => m[8] === k)[5], opt = t => t[0] === '@' ? { t: name(t.slice(1)), sign: t.slice(1) } : { t };
+    return { ...make(it), form: 1, q, exp: exp || D.more[it.i][7], fig: undefined, signs: a[0] === '@', long: t.some(x => plain(x).length > 11), opts: shuffle([{ ...opt(a), ok: true }, ...bad.map(opt)]) };
+  }
+  function reask(it, form) {
+    if (it.p < 0) return other(it);
+    const x = subject(it), { p } = it, P = pref(p), TD = '{都道府県|とどうふけん}', o = { ...make(it), form, opts: [], hide: true }, name = `「${x.n}」`, set = (good, bad) => { o.opts = shuffle([{ ...good, ok: true }, ...bad]); };
+    const list = [...(x.all || [p])].sort((a, b) => a - b).map(pref).join('、'), desc = x.d && /。$/.test(x.d) ? x.d : '';
+    if (!x.t) o.exp = x.old ? (plain(x.d).includes('いまの') ? '' : `${name}は、いまの${list}のあたりです。`) + x.d : x.rank ? `${P}です。${desc}` : it.kind === 'cap' ? `${P}の${p ? '{県庁所在地|けんちょうしょざいち}' : '{道庁|どうちょう}がある{市|し}'}は${x.n}です。` : `${name}${x.v}のは${x.main ? '、おもに' : ''}${list}です。${desc}`;
+    if (form === 3) {
+      o.veil = true; o.q = `「${x.d.replace(/。$/, '').replace(/「/g, '『').replace(/」/g, '』')}」 この${x.what}は？`; const bare = t => plain(t).replace(/（.*$/, ''), a = bare(x.n), same = h => { const b = bare(h.n); return a.slice(-2) === b.slice(-2) ? 4 : a.slice(-1) === b.slice(-1) ? 2 : 0; }, rate = h => same(h) + (regionOf[h.p] === regionOf[p] ? 1 : 0), names = new Set([plain(x.n)]), bad = [];      // 「半島」「盆地」などの字だけで選べないよう、終わりの字が同じもの、近くのものを先に使う
+      const L = shuffle(x.like()); if (it.kind !== 'man') L.sort((g, h) => rate(h) - rate(g)); for (const h of L) if (bad.length < 3 && !names.has(plain(h.n))) { names.add(plain(h.n)); bad.push(h); }
+      set({ t: x.n }, bad.map(h => ({ t: h.n, note: ` 「${h.n}」は、${h.d}` }))); o.long = o.opts.some(t => plain(t.t).length > 11); return o;
+    }
+    const ask = x.old ? `{昔|むかし}、${name}とよばれた${TD}` : x.t ? `${x.n}が{全国|ぜんこく}${x.r + 1}{位|い}の${TD}` : x.rank ? `「${x.n}」${TD}` : `${name}${x.v}${TD}`;
+    if (form === 2) { o.mode = 'map'; o.ans = x.ok; o.all = x.all || [p]; o.also = y => x.old ? `${pref(y)}の{一部|いちぶ}も、${name}でした。` : `${pref(y)}にもあります。`; o.q = `${ask}はどこ？ {地図|ちず}の{中|なか}をタップしよう`; return o; }
+    o.veil = true; o.q = `${ask}は？`; const top3 = x.t ? shuffle(x.t.top.filter(y => y !== p)).slice(0, 2) : [], bad = [...new Set([...top3, ...others(p, 46)])].filter(y => y !== p && !x.ok.includes(y) && !x.no.includes(y)).slice(0, 3);
+    set({ t: P, p }, bad.map(y => ({ t: pref(y), p: y }))); return o;
+  }
   const label = it => { if (it.p < 0) { const q = D.more[it.i]; return q[8] ? `地図記号（${q[8]}）` : plain(q[4]); } const g = src[it.kind]?.(it.p)[it.i], t = KINDS[it.kind][0]; return it.kind === 'fact' ? plain(D.facts[it.p][it.i][1]) : it.kind === 'size' ? ['面積', '人口'][g.k] : it.kind === 'border' ? t + (it.i ? '（となり合う）' : '（となり合わない）') : it.kind === 'rail' ? plain(g[0]) : D.lore[it.kind] || it.kind === 'geo' ? plain(g[1]) : it.kind === 'ind' ? plain(g[0]) : it.kind === 'old' ? '昔の国名 ' + plain(g[0]) : it.kind === 'why' ? plain(g[1]) : it.kind === 'clim' ? '雨温図 ' + plain(g[1]) : g ? `${t} ${plain(g.name)}` : t; };
-  root.BattleQuiz = { ruby, plain, pref, region, regionOf, near, items, more, byKey, GRADES, sign, KINDS, answer, rec, isDue, due, state, land, chart, where, choose, face, make, label, weighted, dayKey, get log() { return log; }, clear() { log = { items: {}, days: {} }; save(); } };
+  root.BattleQuiz = { ruby, plain, pref, region, regionOf, near, items, more, byKey, GRADES, sign, KINDS, answer, rec, isDue, due, state, land, chart, where, choose, next, face, forms, formOf, subject, make: (it, form = 0) => form ? reask(it, form) : make(it), label, weighted, dayKey, get log() { return log; }, clear() { log = { items: {}, days: {} }; save(); } };
 })(typeof self !== 'undefined' ? self : globalThis);
