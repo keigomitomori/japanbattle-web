@@ -56,21 +56,19 @@
     <button id="ask" class="main"></button>
     <fieldset id="lv" aria-label="問題の学年と難しさ"></fieldset>
   </div>
-  <div id="tabs" role="tablist">
-    <button role="tab" id="t-war" aria-controls="war" aria-selected="true"><ruby>戦況<rt>せんきょう</rt></ruby></button>
-    <button role="tab" id="t-log" aria-controls="log" aria-selected="false" hidden>きろく</button>
-    <button role="tab" id="t-rule" aria-controls="rule" aria-selected="false">ルール</button>
-    <button role="tab" id="t-odds" aria-controls="odds" aria-selected="false">勝率を調べる</button>
-  </div>
-  <button id="sclose">とじる</button>
-  <section id="war" role="tabpanel" aria-labelledby="t-war">
+  <section id="war">
     <div id="left">残り <strong id="alive">47</strong> <span>/ <span id="total">47</span></span></div>
     <h2>領土ランキング（市区町村の数）</h2>
     <div id="rank"></div>
     <h2 class="red">脱落</h2>
     <ol id="outs"><li class="none">まだ脱落はありません</li></ol>
   </section>
-  <section id="log" role="tabpanel" aria-labelledby="t-log" hidden><div class="cols">
+  <footer id="src"><details><summary>データの出典</summary>地図: 「国土数値情報（行政区域データ）」（国土交通省、令和6年1月1日時点、CC BY 4.0）<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2024.html">データの配布元</a>を加工して作成。政令指定都市は区ごと。小笠原村は含みません。海の航路と対戦の展開は独自のもので、国が作成したものではありません。クイズの統計は、農林水産省の作物統計・畜産統計・漁業生産統計などと、気象庁の平年値（1991〜2020年）、国土地理院の面積調、2020年国勢調査（総務省統計局）を加工して使っています。漢字のお手本の線は、<a href="https://kanjivg.tagaini.net/">KanjiVG</a>（© Ulrich Apel、<a href="https://creativecommons.org/licenses/by-sa/3.0/deed.ja">CC BY-SA 3.0</a>）を加工して使っています。</details></footer>
+</aside>
+<div id="quiz" role="dialog" aria-labelledby="qq" hidden></div>
+<div id="menu" role="dialog" aria-modal="true" aria-label="遊び方" hidden></div>
+<div id="pages" hidden>      <!-- メニューから開く画面の中身。開くときに #menu へ移し、閉じるときに戻す -->
+  <section id="log" hidden><div class="cols">
     <div id="logtop"></div>
     <button id="lrev" class="main"></button>
     <h2>クリアした都道府県</h2>
@@ -92,7 +90,7 @@
     <p class="note">「覚えた」は、日をあけて2回以上正解した問題が4問以上あり、間違えたままの問題がない県です。間違えた問題は同じ日にもう一度、正解すると翌日、3日後、7日後の順に復習に出ます。記録はこのブラウザの中だけに残ります。「記録を消す」を押すと、クリアした都道府県の記録も消えます。</p>
     <button id="lclear" class="danger">記録を消す</button>
   </div>  </section>
-  <section id="rule" role="tabpanel" aria-labelledby="t-rule" hidden><div id="rl">
+  <section id="rule" hidden><div id="rl">
     <div id="presets"></div>
     <h2>こまかく<ruby>変<rt>か</rt></ruby>える</h2>
     <div id="rgrid"><div id="rules"></div><div id="cfg" class="auto"><h2>対戦の組み方</h2>
@@ -100,16 +98,13 @@
     <div class="row"><label for="seed">対戦番号</label><input id="seed" inputmode="numeric" maxlength="9"><button id="reseed">番号を変える</button></div>
     <p class="note">ルールは対戦中に変えてもすぐ効きます。単位と対戦番号を変えると最初からになります。同じ番号・同じルールで始めると、同じ展開をもう一度見られます。</p></div></div>
   </div>  </section>
-  <section id="odds" role="tabpanel" aria-labelledby="t-odds" hidden>
+  <section id="odds" hidden>
     <p class="note">いまのルールで何度も対戦させ、どこが何回優勝したかを数えます。</p>
     <div class="row"><label for="games">対戦数</label><select id="games"><option>50</option><option selected>200</option><option>1000</option></select><button id="survey" class="main">調べる</button></div>
     <div id="prog" hidden><i></i><span></span></div>
     <div id="oddsout" class="cols"></div>
   </section>
-  <footer id="src"><details><summary>データの出典</summary>地図: 「国土数値情報（行政区域データ）」（国土交通省、令和6年1月1日時点、CC BY 4.0）<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2024.html">データの配布元</a>を加工して作成。政令指定都市は区ごと。小笠原村は含みません。海の航路と対戦の展開は独自のもので、国が作成したものではありません。クイズの統計は、農林水産省の作物統計・畜産統計・漁業生産統計などと、気象庁の平年値（1991〜2020年）、国土地理院の面積調、2020年国勢調査（総務省統計局）を加工して使っています。漢字のお手本の線は、<a href="https://kanjivg.tagaini.net/">KanjiVG</a>（© Ulrich Apel、<a href="https://creativecommons.org/licenses/by-sa/3.0/deed.ja">CC BY-SA 3.0</a>）を加工して使っています。</details></footer>
-</aside>
-<div id="quiz" role="dialog" aria-labelledby="qq" hidden></div>
-<div id="menu" role="dialog" aria-modal="true" aria-label="遊び方" hidden></div>
+</div>
 <script src="map-data.js"></script>
 <script src="sim.js"></script>
 <script src="quiz-data.js"></script>
