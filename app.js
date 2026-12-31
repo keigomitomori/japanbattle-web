@@ -199,7 +199,7 @@ function reset() {
 }
 const NEXT = '{次|つぎ}の{対戦|たいせん}へ';      // 対戦が終わってからの道は1本: 優勝画面 →「次の対戦へ」→ 確認のカード →「対戦開始」
 function buttons() { $('play').innerHTML = Z.ruby(ended || sim.winner >= 0 ? NEXT : running ? '{一時停止|いちじていし}' : started ? '{再開|さいかい}' : '{対戦開始|たいせんかいし}'); $('skip').disabled = fast || sim.winner >= 0; $('again').disabled = !started;
-  const idle = !running && !fast; $('play').classList.toggle('main', idle); document.body.classList.toggle('idle', idle && started); }      // 黄色の塗りは「いま押してほしい1つ」だけ。止まっているときは対戦ボタン、動いているときはクイズ
+  const idle = !running && !fast; $('play').classList.toggle('main', idle); $('play').classList.toggle('hold', running && !ended && sim.winner < 0); document.body.classList.toggle('idle', idle && started); }      // 黄色の塗りは「いま押してほしい1つ」だけ。止まっているときは対戦ボタン、動いているときはクイズ。オレンジ(hold)は「一時停止」だけ
 function start() {
   audio();
   if (sim.winner >= 0) { newSeed(); reset(); menu('ready'); return; }      // 次の対戦へ: 最初の状態にもどして、確認のカードを出す。「対戦開始」を押すまで始めない

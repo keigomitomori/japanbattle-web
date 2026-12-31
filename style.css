@@ -61,7 +61,7 @@ h1{margin:0;font:clamp(22px,min(2.5vw,(var(--side) - 52px)/13.7),40px)/1.15 var(
 h1 b{font-weight:400;color:var(--gold)}
 header p{margin:2px 0 0;color:var(--sub);font-size:14px}
 #controls{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
-#play{min-width:116px}
+#play{min-width:116px}#play.hold{background:#f08a3c;border-color:#f08a3c;color:#1a0d00;font-weight:700}@media(hover:hover){#play.hold:hover{background:#f7a363}}
 fieldset{border:0;margin:0;padding:0;display:flex;align-items:center;gap:6px}
 /* Safari は fieldset を flex にしても legend を別の段に出すので、見出しは .lg(ただの文字)にする */
 .lg,legend{font-size:13px;color:var(--sub);margin-right:4px;padding:0}
