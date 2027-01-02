@@ -58,8 +58,8 @@
   </div>
   <section id="war">
     <div id="left">残り <strong id="alive">47</strong> <span>/ <span id="total">47</span></span></div>
-    <h2>領土ランキング（市区町村の数）</h2>
-    <div id="rank"></div>
+    <h2 id="rankh">領土ランキング（市区町村の数）</h2>
+    <div id="rank"></div><div id="zones" hidden></div>
     <h2 class="red">脱落</h2>
     <ol id="outs"><li class="none">まだ脱落はありません</li></ol>
   </section>
@@ -84,7 +84,7 @@
     <p class="note">ルールは対戦中に変えてもすぐ効きます。単位と対戦番号を変えると最初からになります。同じ番号・同じルールで始めると、同じ展開をもう一度見られます。</p></div></div>
   </div>  </section>
   <section id="odds" hidden>
-    <p class="note">いまのルールで何度も対戦させ、どこが何回優勝したかを数えます。</p>
+    <p class="note">いまのルールと対戦の進め方（全国いっせい・地方別決戦）で何度も対戦させ、どこが何回優勝したかを数えます。</p>
     <div class="row"><label for="games">対戦数</label><select id="games"><option>50</option><option selected>200</option><option>1000</option></select><button id="survey" class="main">調べる</button></div>
     <div id="prog" hidden><i></i><span></span></div>
     <div id="oddsout" class="cols"></div>

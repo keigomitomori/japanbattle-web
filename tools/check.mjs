@@ -2,22 +2,25 @@
 import fs from 'node:fs'; import vm from 'node:vm'; import { Worker, isMainThread, workerData } from 'node:worker_threads';
 const dir = new URL('..', import.meta.url), g = { window: {}, Math, JSON }; g.self = g.window; vm.createContext(g);
 for (const f of ['map-data.js', 'sim.js']) vm.runInContext(fs.readFileSync(new URL(f, dir), 'utf8'), g);
-const { MAP, BattleSim: { Sim, DEFAULT_RULES } } = g.window;
+const { MAP, BattleSim: { Sim, DEFAULT_RULES, ZONES } } = g.window;
 const med = a => [...a].sort((x, y) => x - y)[a.length >> 1];
-const test = (label, patch, unit = 'pref', N = 40, from = 0) => {
+const test = (label, patch, unit = 'pref', N = 40, from = 0) => {      // unit 'league' は地方別決戦
   const rules = JSON.parse(JSON.stringify(DEFAULT_RULES)); for (const k in patch) Object.assign(rules[k], patch[k]);
-  const mark = { 40: [], 30: [], 20: [], 10: [], 4: [], 2: [], 1: [] }, wins = {}; let stuck = 0, judged = 0; const t = Date.now();
+  const league = unit === 'league', mark = { 40: [], 30: [], 20: [], 10: [], 4: [], 2: [], 1: [] }, wins = {}, final = []; let stuck = 0, judged = 0; const t = Date.now();
   for (let s = from + 1; s <= from + N; s++) {
-    const S = new Sim(MAP, { seed: s * 7919, unit, rules }); let last = S.alive;
-    while (S.winner < 0 && S.battles < 3e6) { S.step(); if (S.alive !== last) { last = S.alive; if (mark[last]) mark[last].push(S.battles); } }
-    if (S.winner < 0) { stuck++; continue; } if (S.judged) judged++;
+    const S = new Sim(MAP, { seed: s * 7919, unit: league ? 'pref' : unit, rules, league }); let last = S.alive;
+    while (S.winner < 0 && S.battles < 3e6) { const st = S.stage, ev = S.step();
+      if (league && st === 1 && ev.changes.some(c => S.zoneOf[c[2]] !== S.zone[c[0]])) throw new Error('地方決戦で、地方の外を取った');
+      if (ev.stage === 2) { final.push(S.battles); if (S.alive !== ZONES.length || ZONES.some((_, z) => S.champ(z) < 0)) throw new Error('勝者が決まっていないのに全国決戦になった'); }
+      if (league && S.stage === 2 && ev.revive !== undefined) throw new Error('全国決戦で、負けた県が戻った'); if (S.alive !== last) { last = S.alive; if (mark[last]) mark[last].push(S.battles); } }
+    if (S.winner < 0) { stuck++; continue; } if (S.judged) judged++; if (league && final.length !== s - from) throw new Error('全国決戦にならなかった');
     const c = new Int32Array(S.teams.length); for (const o of S.owner) c[o]++;
     if (c.some((v, i) => v !== S.count[i])) throw new Error('領土数の不整合');
     const rk = S.out.map(o => o.rank).join(), ex = S.out.map((_, i) => i + 2).join();
     if (rk !== ex || S.out.length !== S.teams.length - 1 || new Set(S.out.map(o => o.team)).size !== S.out.length) throw new Error('順位の不整合 ' + rk);
     const w = S.teams[S.winner].short; wins[w] = (wins[w] || 0) + 1;
   }
-  console.log(`【${label}】 ${((Date.now() - t) / N).toFixed(0)}ms/回 未決着${stuck} 判定${judged}\n  残り→戦闘数(中央値): ` + Object.entries(mark).filter(e => e[1].length).sort((a, b) => b[0] - a[0]).map(([k, v]) => `${k}:${med(v)}`).join(' ') + '\n  優勝: ' + Object.entries(wins).sort((a, b) => b[1] - a[1]).slice(0, 12).map(e => e.join('')).join(' '));
+  console.log(`【${label}】 ${((Date.now() - t) / N).toFixed(0)}ms/回 未決着${stuck} 判定${judged}${league ? ` 全国決戦は${med(final)}から` : ''}\n  残り→戦闘数(中央値): ` + Object.entries(mark).filter(e => e[1].length).sort((a, b) => b[0] - a[0]).map(([k, v]) => `${k}:${med(v)}`).join(' ') + '\n  優勝: ' + Object.entries(wins).sort((a, b) => b[1] - a[1]).slice(0, 12).map(e => e.join('')).join(' '));
 };
 const CASES = [
   ['標準', {}, 'pref', 200], ['領土の強さOFF', { size: { on: false } }], ['士気OFF', { morale: { on: false } }], ['囲みOFF', { surround: { on: false } }],
@@ -25,6 +28,8 @@ const CASES = [
   ['全部ON', { comeback: { on: true }, capital: { on: true }, revolt: { on: true } }],
   ...[0, 10, 20, 30].map(f => [`全部OFF(${f + 1}〜)`, { size: { on: false }, morale: { on: false }, surround: { on: false }, sea: { on: false } }, 'pref', 10, f]),
   ['効き目最大', { size: { v: 1 }, morale: { v: 1 }, surround: { v: 1 }, comeback: { on: true, v: 1 }, revolt: { on: true, v: 1 } }],
+  ['地方別決戦', {}, 'league', 100], ['地方別決戦・航路OFF', { sea: { on: false } }, 'league'], ['地方別決戦・全部ON', { comeback: { on: true }, capital: { on: true }, revolt: { on: true } }, 'league', 100],
+  ['地方別決戦・効き目最大', { size: { v: .7 }, morale: { v: .8 }, surround: { v: .7 }, comeback: { on: true, v: .8 }, revolt: { on: true, v: .5 } }, 'league'],
   ['地方対抗', {}, 'region', 100], ['地方・全部ON', { comeback: { on: true }, capital: { on: true }, revolt: { on: true } }, 'region', 100],
 ];
 if (!isMainThread) { for (const i of workerData) test(...CASES[i]); }
@@ -33,11 +38,12 @@ else {
   if (A.winner !== B.winner || A.battles !== B.battles) throw new Error('同じ番号で結果が変わる');
   // 途中保存: どこで保存しても、保存しなかったときと同じ展開で終わる。こわれた記録は受けつけない
   const full = JSON.parse(JSON.stringify(DEFAULT_RULES)); for (const k in full) full[k].on = true; let saves = 0;
-  for (const rules of [DEFAULT_RULES, full]) for (const at of [0, 1, 137, 5000, 12000, 18000]) for (const seed of [5, 7919]) {
-    const S = new Sim(MAP, { seed, rules }); for (let i = 0; i < at; i++) S.step(); if (S.winner < 0 && at > 200) { S.boost(12, S.edgesOf(12)[0]?.[1] ?? 0, 9, .3); if (!S.count[12]) S.revive(12, S.reviveSize(), .45, 800); }
-    const d = JSON.parse(JSON.stringify(S.dump())), R = new Sim(MAP, { seed: 1, rules }); if (!R.load(d)) throw new Error('保存した対戦を読めない'); S.run(); R.run(); saves++;
+  for (const league of [false, true]) for (const rules of [DEFAULT_RULES, full]) for (const at of [0, 1, 137, 5000, 12000, 18000]) for (const seed of [5, 7919]) {
+    const S = new Sim(MAP, { seed, rules, league }); for (let i = 0; i < at; i++) S.step(); if (S.winner < 0 && at > 200) { S.boost(12, S.edgesOf(12)[0]?.[1] ?? 0, 9, .3); if (!S.count[12]) S.revive(12, S.reviveSize(12), .45, 800); }
+    const d = JSON.parse(JSON.stringify(S.dump())), R = new Sim(MAP, { seed: 1, rules, league }); if (!R.load(d)) throw new Error('保存した対戦を読めない'); S.run(); R.run(); saves++;
     if (S.winner !== R.winner || S.battles !== R.battles || JSON.stringify(S.out) !== JSON.stringify(R.out) || S.owner.join() !== R.owner.join()) throw new Error('続きの展開がちがう');
-    const E = new Sim(MAP, { seed: 9, rules }); for (const bad of [null, {}, { ...d, owner: d.owner.slice(1) }, { ...d, owner: d.owner.map(() => 99) }, { ...d, morale: [NaN] }, { ...d, out: [{ team: 3, by: 0, rank: 9 }] }, { ...d, winner: 60 }]) if (E.load(bad) || E.battles) throw new Error('こわれた記録を読んだ');
+    if (new Sim(MAP, { seed: 9, rules, league: !league }).load(d)) throw new Error('ちがう進め方の記録を読んだ');
+    const E = new Sim(MAP, { seed: 9, rules, league }); for (const bad of [null, {}, { ...d, owner: d.owner.slice(1) }, { ...d, owner: d.owner.map(() => 99) }, { ...d, morale: [NaN] }, { ...d, out: [{ team: 3, by: 0, rank: 9 }] }, { ...d, winner: 60 }]) if (E.load(bad) || E.battles) throw new Error('こわれた記録を読んだ');
   }
   console.log(`途中保存 ${saves}通り 一致`);
   const N = 8; for (let k = 0; k < N; k++) new Worker(new URL(import.meta.url), { workerData: CASES.map((_, i) => i).filter(i => i % N === k) }).on('error', e => { console.error(e); process.exitCode = 1; });

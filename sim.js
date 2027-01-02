@@ -11,6 +11,9 @@
     { name: '九州・沖縄', prefs: [39, 40, 41, 42, 43, 44, 45, 46], cap: 39 },
   ];
 
+  // 地方別決戦の分け方。北海道は1道だけで相手がいないので、東北といっしょにする
+  const ZONES = [{ name: '北海道・東北', prefs: [0, ...REGIONS[1].prefs] }, ...REGIONS.slice(2)];
+
   // on: 使うかどうか / v: 効き目(0〜1)
   const DEFAULT_RULES = {
     size: { on: true, v: 0.3 },
@@ -25,6 +28,9 @@
   const GUARD = .85;                         // クイズで復活した直後の守りで、攻撃をはね返す割合
   const REVOLT_GUARD = [800, .95];           // 反乱で復活した県の守り: 続く戦闘数(3倍速で約10秒)と、攻撃をはね返す割合。土地が少ないので強めにする
 
+  // 地方別決戦だけで使う航路。東京の島・大崎上島・上島町は、ふだんの航路だと別の地方を通らないと行けないため(どれも実際にある船の便)
+  const FERRY = [['港区', 12, '大島町', 12], ['竹原市', 33, '大崎上島町', 33], ['今治市', 37, '上島町', 37]];
+
   const GRIT = [1600, .5];                   // 劣勢の底力: 続く戦闘数(3倍速で約20秒)と、始まる広さ(はじめの半分)。ずっと続くと決着が遅くなるので、1つの県で1回だけ
 
   function rng(seed) {                       // mulberry32
@@ -34,8 +40,10 @@
   }
 
   class Sim {
-    constructor(map, { seed = 1, unit = 'pref', rules } = {}) {
+    constructor(map, { seed = 1, unit = 'pref', rules, league = false } = {}) {
       this.map = map; this.seed = seed; this.unit = unit; this.rand = rng(seed);
+      // 地方別決戦: stage 1 は地方の中だけで戦い、全部の地方で勝者が決まると stage 2(勝者どうしの全国決戦)になる。0 はふつうの対戦
+      this.league = league && unit === 'pref'; this.stage = this.league ? 1 : 0; this.zoneOf = []; ZONES.forEach((r, i) => r.prefs.forEach(p => this.zoneOf[p] = i));
       const n = map.cells.length;
       if (unit === 'region') {
         this.teams = REGIONS.map(r => ({ name: r.name, short: r.name, capital: map.capitals[r.cap] }));
@@ -57,28 +65,33 @@
       this.wall = new Float64Array(T);         // その守りが攻撃をはね返す割合
       this.grit = new Float64Array(T);         // 劣勢の底力が切れる戦闘数(0: まだ使っていない)
       this.alive = T; this.battles = 0; this.out = []; this.winner = -1; this.judged = false;
-      const E = [...map.land.map(e => [e[0], e[1], 0]), ...map.sea.map(e => [e[0], e[1], 1])];
+      const at = (name, p) => map.cells.findIndex(c => c[0] === name && c[1] === p);
+      this.ferry = this.league ? FERRY.map(([a, p, b, q]) => [at(a, p), at(b, q)]) : [];
+      const E = [...map.land.map(e => [e[0], e[1], 0]), ...map.sea.map(e => [e[0], e[1], 1]), ...this.ferry.map(e => [...e, 1])];
       this.ea = Int16Array.from(E, e => e[0]); this.eb = Int16Array.from(E, e => e[1]); this.es = Uint8Array.from(E, e => e[2]);
       this.inc = Array.from({ length: n }, () => []);
       E.forEach((e, i) => { this.inc[e[0]].push(i); this.inc[e[1]].push(i); });
+      this.zone = Uint8Array.from(map.cells, c => this.zoneOf[c[1]]); this.zsize = new Int32Array(ZONES.length); for (const z of this.zone) this.zsize[z]++;      // 市区町村ごとの地方 / 地方の広さ
+      this.zalive = Int32Array.from(ZONES, r => r.prefs.length); this.zfront = new Int32Array(ZONES.length);      // 地方に残っている県の数 / 地方の中の境目の数
       this.setRules(rules || DEFAULT_RULES);
     }
 
     setRules(rules) {                        // 対戦中の変更も可
       this.rules = JSON.parse(JSON.stringify(rules));
-      this.front = []; this.pos = new Int32Array(this.ea.length).fill(-1);
+      this.front = []; this.pos = new Int32Array(this.ea.length).fill(-1); this.zfront.fill(0);
       for (let e = 0; e < this.ea.length; e++) this._edge(e);
     }
 
+    _shut(e) { return this.es[e] && !this.rules.sea.on || this.stage === 1 && this.zone[this.ea[e]] !== this.zone[this.eb[e]]; }   // 通れない境目(航路OFF・地方決戦の間の地方の境)
     _edge(e) {                               // 境目リストを最新にする
-      const want = this.owner[this.ea[e]] !== this.owner[this.eb[e]] && (!this.es[e] || this.rules.sea.on), p = this.pos[e];
-      if (want && p < 0) { this.pos[e] = this.front.length; this.front.push(e); }
-      else if (!want && p >= 0) { const l = this.front.pop(); if (l !== e) { this.front[p] = l; this.pos[l] = p; } this.pos[e] = -1; }
+      const want = this.owner[this.ea[e]] !== this.owner[this.eb[e]] && !this._shut(e), p = this.pos[e];
+      if (want && p < 0) { this.pos[e] = this.front.length; this.front.push(e); this.zfront[this.zone[this.ea[e]]]++; }
+      else if (!want && p >= 0) { this.zfront[this.zone[this.ea[e]]]--; const l = this.front.pop(); if (l !== e) { this.front[p] = l; this.pos[l] = p; } this.pos[e] = -1; }
     }
 
     _held(cell, team) {                      // cell のまわりを team が囲んでいる割合
       let a = 0, n = 0;
-      for (const e of this.inc[cell]) { if (this.es[e] && !this.rules.sea.on) continue; n++; if (this.owner[this.ea[e] === cell ? this.eb[e] : this.ea[e]] === team) a++; }
+      for (const e of this.inc[cell]) { if (this._shut(e)) continue; n++; if (this.owner[this.ea[e] === cell ? this.eb[e] : this.ea[e]] === team) a++; }
       return n ? a / n : 0;
     }
 
@@ -102,12 +115,14 @@
     _drop(t, by, ev, why) {
       this.out.unshift({ team: t, by, rank: this.alive, why, at: this.battles }); this.alive--;
       ev.out = this.out[0]; (ev.outs ||= []).push(this.out[0]);
+      const z = this.zoneOf[t]; if (this.stage === 1 && --this.zalive[z] === 1) ev.zone = z;      // この地方の勝者が決まった
       if (this.alive === 1) { this.winner = this.count.findIndex(c => c > 0); ev.win = this.winner; }
     }
 
     step() {
       if (this.winner >= 0) return null;
       const ev = { changes: [] }, r = this.rand, R = this.rules;
+      if (this.stage === 1) { const z = this.zalive.findIndex((n, i) => n > 1 && !this.zfront[i]); if (z >= 0) return this._settle(z, ev); if (this.zalive.every(n => n === 1)) return this._final(ev); }
       if (!this.front.length) {              // 攻め込める境目がない → 領土数で判定
         const left = [...this.count.keys()].filter(t => this.count[t] > 0).sort((a, b) => this.count[a] - this.count[b]);
         this.judged = true;
@@ -133,6 +148,16 @@
       return ev;
     }
 
+    // --- 地方別決戦 ---
+    champ(z) { return this.zalive[z] === 1 ? ZONES[z].prefs.find(p => this.count[p] > 0) : -1; }   // 地方の勝者(決まるまでは -1)
+    lead(z) { return ZONES[z].prefs.reduce((a, p) => this.count[p] > this.count[a] ? p : a); }      // いま、その地方でいちばん広い県
+    _settle(z, ev) {                         // 海をこえられず、攻め込める境目がなくなった地方: いちばん広い県の勝ち。残りの土地も勝者のものにする
+      const W = this.lead(z), left = ZONES[z].prefs.filter(p => p !== W && this.count[p] > 0).sort((a, b) => this.count[a] - this.count[b]);
+      for (const t of left) { for (let i = 0; i < this.owner.length; i++) if (this.owner[i] === t) this._give(i, W, ev); this._drop(t, W, ev, 'judge'); }
+      return ev;
+    }
+    _final(ev) { this.stage = 2; this.start.set(this.count); this.setRules(this.rules); ev.stage = 2; return ev; }   // 全部の地方で勝者が決まった → 地方の境を開いて全国決戦へ
+
     _take(cell, W, ev) {                     // W が cell を取る。県庁の陥落と脱落もここで決まる
       const L = this.owner[cell]; this._give(cell, W, ev);
       const cap = this.rules.capital.on && cell === this.teams[L].capital && this.count[L] > 0;
@@ -140,14 +165,14 @@
       if (this.count[L] === 0) this._drop(L, W, ev, cap ? 'capital' : 'land');
     }
 
-    _back(t) { this.alive++; this.out = this.out.filter(x => x.team !== t); this.out.forEach((x, i) => x.rank = this.alive + 1 + i); }
+    _back(t) { this.alive++; if (this.stage === 1) this.zalive[this.zoneOf[t]]++; this.out = this.out.filter(x => x.team !== t); this.out.forEach((x, i) => x.rank = this.alive + 1 + i); }
 
     // --- 県を選んで遊ぶモード用 ---
     near(cell, n, ok) {                      // cell から近い順に、ok を満たす市区町村を n 個まで。同じ県の土地を先に選ぶ
       const p = this.map.cells[cell][1], mark = new Set([cell]), q = [cell], later = [], got = [];
       while ((q.length || later.length) && got.length < n) {
         const c = q.length ? q.shift() : later.shift(); if (ok(c)) got.push(c);
-        for (const e of this.inc[c]) { if (this.es[e] && !this.rules.sea.on) continue; const d = this.ea[e] === c ? this.eb[e] : this.ea[e]; if (mark.has(d)) continue; mark.add(d); if (ok(d) || got.length === 0) (this.map.cells[d][1] === p ? q : later).push(d); }
+        for (const e of this.inc[c]) { if (this._shut(e)) continue; const d = this.ea[e] === c ? this.eb[e] : this.ea[e]; if (mark.has(d)) continue; mark.add(d); if (ok(d) || got.length === 0) (this.map.cells[d][1] === p ? q : later).push(d); }
       }
       return got;
     }
@@ -166,14 +191,15 @@
       if (ev.changes.length) { this._back(t); this.help[t] = help; this.morale[t] = Math.max(this.morale[t], 0); this.guard[t] = this.battles + guard; this.wall[t] = GUARD; ev.revive = t; }
       return ev;
     }
-    pinch(t, max = 3) { return this.count[t] ? 1 + (max - 1) * Math.max(0, 1 - this.count[t] * this.alive / this.owner.length) : 1; }   // 劣勢のときのゲージの速さ(残っている県の平均より領土が少ないほど速い。1〜max倍)
-    gain(t, n) { return Math.round(n * this.pinch(t, 2) * Math.sqrt(this.teams.length / this.alive)); }   // 正解で取れる数。劣勢ほど多く(最大2倍)、残りの県が減るほど多い(10県で約2倍、5県で約3倍)
-    reviveSize(k = .35, min = 12) { return Math.max(min, Math.round(this.owner.length / this.alive * k)); }   // 残っている県の平均の広さに合わせる(終盤ほど広い)
+    _field(t) { const z = this.zoneOf[t]; return this.stage === 1 ? [this.zalive[z], ZONES[z].prefs.length, this.zsize[z]] : [this.alive, this.teams.length, this.owner.length]; }   // いま戦っている範囲の [残りの県, はじめの県, 広さ]。地方決戦の間は自分の地方だけ
+    pinch(t, max = 3) { const [n, , size] = this._field(t); return this.count[t] ? 1 + (max - 1) * Math.max(0, 1 - this.count[t] * n / size) : 1; }   // 劣勢のときのゲージの速さ(残っている県の平均より領土が少ないほど速い。1〜max倍)
+    gain(t, n) { const [a, all] = this._field(t); return Math.round(n * this.pinch(t, 2) * Math.sqrt(all / a)); }   // 正解で取れる数。劣勢ほど多く(最大2倍)、残りの県が減るほど多い(10県で約2倍、5県で約3倍)
+    reviveSize(t, k = .35, min = 12) { const [n, , size] = this._field(t); return Math.max(min, Math.round(size / (this.stage === 1 ? n + 1 : n) * k)); }   // 残っている県の平均の広さに合わせる(終盤ほど広い)
     edgesOf(t) { const o = []; for (const e of this.front) { const a = this.ea[e], b = this.eb[e]; if (this.owner[a] === t) o.push([a, b]); else if (this.owner[b] === t) o.push([b, a]); } return o; }   // [自分の土地, 相手の土地]
 
     _revolt(ev) {                            // 奪われた土地が元の持ち主に戻る。脱落した側の復活は1回まで
       const c = Math.floor(this.rand() * this.owner.length), h = this.home[c], o = this.owner[c];
-      if (h === o || (this.count[h] === 0 && this.revived[h])) return;
+      if (h === o || (this.count[h] === 0 && this.revived[h])) return; if (this.stage === 1 && this.zalive[this.zone[c]] < 3 || this.stage === 2 && !this.count[h]) return;      // 地方決戦では、残り2県になったら起きない(いつまでも決まらなくなるため)。全国決戦では、負けた県は戻らない(勝者どうしの戦いのため)
       const grp = [c]; for (const e of this.inc[c]) { const d = this.ea[e] === c ? this.eb[e] : this.ea[e]; if (!this.es[e] && this.home[d] === h && this.owner[d] === o) grp.push(d); }
       if (this.count[o] <= grp.length) return;
       if (this.count[h] === 0) { this.revived[h] = 1; this._back(h); ev.revive = h; this.guard[h] = this.battles + REVOLT_GUARD[0]; this.wall[h] = REVOLT_GUARD[1]; }
@@ -182,13 +208,16 @@
     }
 
     // --- 途中保存 ---
-    dump() { const A = Array.from; return { owner: A(this.owner), peak: A(this.peak), morale: A(this.morale), help: A(this.help), guard: A(this.guard), wall: A(this.wall), grit: A(this.grit), revived: A(this.revived), front: this.front, out: this.out, battles: this.battles, winner: this.winner, judged: this.judged, rand: this.rand.at() }; }
+    dump() { const A = Array.from; return { owner: A(this.owner), peak: A(this.peak), morale: A(this.morale), help: A(this.help), guard: A(this.guard), wall: A(this.wall), grit: A(this.grit), revived: A(this.revived), front: this.front, out: this.out, battles: this.battles, winner: this.winner, judged: this.judged, rand: this.rand.at(), ...(this.league ? { stage: this.stage, start: A(this.start) } : {}) }; }
     load(d) {                                // dump() の続きから始める。こわれた記録や、地図が変わる前の記録なら何も変えずに false
       const n = this.owner.length, T = this.teams.length, int = (v, a, b) => Number.isInteger(v) && v >= a && v < b, nums = (a, l) => Array.isArray(a) && a.length === l && a.every(Number.isFinite);
       if (d && !d.grit) d = { ...d, grit: new Array(T).fill(0) };      // 底力が時間限定になる前の記録
       if (!d || !nums(d.owner, n) || !d.owner.every(o => int(o, 0, T)) || !['peak', 'morale', 'help', 'guard', 'wall', 'grit', 'revived'].every(k => nums(d[k], T)) || !int(d.battles, 0, 1e9) || !int(d.winner, -1, T) || !Number.isInteger(d.rand) || !Array.isArray(d.front) || !Array.isArray(d.out)) return false;
       const count = new Int32Array(T), gone = new Set(d.out.map(o => o?.team)); for (const o of d.owner) count[o]++;
       if (gone.size !== d.out.length || !d.out.every((o, i) => int(o.team, 0, T) && int(o.by, -1, T) && o.rank === T - d.out.length + 1 + i) || !d.judged && count.some((c, t) => c > 0 === gone.has(t)) || d.winner >= 0 !== (d.out.length === T - 1) || gone.has(d.winner)) return false;
+      const za = new Int32Array(ZONES.length); count.forEach((c, t) => { if (c > 0 && this.league) za[this.zoneOf[t]]++; });
+      if (!!d.stage !== this.league || this.league && (!int(d.stage, 1, 3) || !nums(d.start, T) || d.stage === 1 && (za.some(n => !n) || d.owner.some((o, i) => this.zoneOf[o] !== this.zone[i])))) return false;
+      if (this.league) { this.stage = d.stage; this.start.set(d.start); this.zalive.set(za); }
       this.owner.set(d.owner); this.count.set(count); for (const k of ['peak', 'morale', 'help', 'guard', 'wall', 'grit', 'revived']) this[k].set(d[k]);
       this.out = d.out.map(o => ({ ...o })); this.alive = T - d.out.length; this.battles = d.battles; this.winner = d.winner; this.judged = !!d.judged; this.rand.at(d.rand); this.setRules(this.rules);
       if (d.front.length === this.front.length && new Set(d.front).size === d.front.length && d.front.every(e => this.pos[e] >= 0)) { this.front = [...d.front]; this.front.forEach((e, i) => this.pos[e] = i); }      // 並び順までそろえると、保存しなかったときと同じ展開になる
@@ -199,5 +228,5 @@
     ranking() { return [...this.count.keys()].filter(t => this.count[t] > 0).sort((a, b) => this.count[b] - this.count[a] || a - b); }
   }
 
-  root.BattleSim = { Sim, DEFAULT_RULES, REGIONS };
+  root.BattleSim = { Sim, DEFAULT_RULES, REGIONS, ZONES };
 })(typeof self !== 'undefined' ? self : globalThis);

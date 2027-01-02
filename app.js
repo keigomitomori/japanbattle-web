@@ -1,5 +1,5 @@
 {
-const { Sim, DEFAULT_RULES } = window.BattleSim, M = window.MAP, Z = window.BattleQuiz, $ = id => document.getElementById(id);
+const { Sim, DEFAULT_RULES, ZONES } = window.BattleSim, M = window.MAP, Z = window.BattleQuiz, $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const clone = o => JSON.parse(JSON.stringify(o)), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -26,9 +26,12 @@ const PRESETS = [
 
 /* ---------- 保存(この端末だけ) ---------- */
 let saved = {}; try { saved = JSON.parse(localStorage.getItem('todofuken-battle') || '{}'); } catch { }
-const S = { rules: clone(DEFAULT_RULES), unit: saved.unit === 'region' ? 'region' : 'pref', speed: [1, 3, 10, 50].includes(saved.speed) ? saved.speed : 3, bgm: saved.bgm !== false, se: saved.se !== false, vol: Number.isFinite(saved.vol) ? clamp(saved.vol, 0, 100) : 60, me: Number.isInteger(saved.me) && M.prefs[saved.me] ? saved.me : -1, ruby: saved.ruby !== false, miss: saved.miss !== false, hard: [1, 2, 3].includes(saved.hard) && (saved.hv || saved.hard !== 2) ? saved.hard : 1, hv: 1, grade: [4, 5, 6].includes(saved.grade) ? saved.grade : 4 };      // hv: 初期設定が「むずかしい」だったころの保存と見分ける印。印のない「むずかしい」は「ふつう」にする
+const S = { rules: clone(DEFAULT_RULES), unit: saved.unit === 'region' ? 'region' : 'pref', league: saved.league === true && saved.unit !== 'region', speed: [1, 3, 10, 50].includes(saved.speed) ? saved.speed : 3, bgm: saved.bgm !== false, se: saved.se !== false, vol: Number.isFinite(saved.vol) ? clamp(saved.vol, 0, 100) : 60, me: Number.isInteger(saved.me) && M.prefs[saved.me] ? saved.me : -1, ruby: saved.ruby !== false, miss: saved.miss !== false, hard: [1, 2, 3].includes(saved.hard) && (saved.hv || saved.hard !== 2) ? saved.hard : 1, hv: 1, grade: [4, 5, 6].includes(saved.grade) ? saved.grade : 4 };      // hv: 初期設定が「むずかしい」だったころの保存と見分ける印。印のない「むずかしい」は「ふつう」にする
 const HARD = [, ['ふつう', '{基本|きほん}が{中心|ちゅうしん}。むずかしい{問題|もんだい}も{少|すこ}し'], ['むずかしい', 'むずかしい{問題|もんだい}が{中心|ちゅうしん}。{最難関|さいなんかん}も{少|すこ}し'], ['{最難関|さいなんかん}', 'むずかしい{問題|もんだい}と{最難関|さいなんかん}が{半分|はんぶん}ずつ']];
 const GRADE = { 4: '{都道府県|とどうふけん}・{地図|ちず}・{気候|きこう}・{農業|のうぎょう}', 5: '{工業|こうぎょう}・{貿易|ぼうえき}・{環境|かんきょう}・{歴史|れきし}', 6: '{政治|せいじ}・{世界|せかい}・{戦後|せんご}の{歴史|れきし}' };      // 学年ごとの出題範囲(割合は quiz.js の GRADES)
+// 地方別決戦: 地方の中だけで勝者を決めてから(sim.stage 1)、勝者どうしで全国決戦をする(sim.stage 2)
+const ZN = ['{北海道|ほっかいどう}・{東北|とうほく}', ...window.QUIZ.regions.slice(2)], zoneName = z => ZN[z] + (ZN[z].includes('・') ? '' : '{地方|ちほう}'), zoneOf = p => sim.zoneOf[p], pre = () => sim.stage === 1, zoneRank = o => sim.zalive[zoneOf(o.team)] + 1 + sim.out.filter(x => zoneOf(x.team) === zoneOf(o.team)).indexOf(o);      // zoneRank: 地方の中での順位
+const waiting = () => !!P && pre() && sim.champ(zoneOf(S.me)) >= 0 && !P.down, left = () => sim.zalive.filter(n => n > 1).length;      // waiting: 自分の地方が決まり、ほかの地方を待っている / left: まだ決まっていない地方の数
 let mode = 'auto', P = null, quiz = null;        // P: 県を選んで遊ぶモードの1試合分の状態 / quiz: 出題中の問題
 const playing = () => mode === 'play', liveRules = () => { const r = clone(S.rules); if (playing()) r.sea.on = true; return r; };
 for (const k in S.rules) { const r = saved.rules?.[k]; if (r) { S.rules[k].on = !!r.on; if ('v' in S.rules[k] && Number.isFinite(r.v)) S.rules[k].v = clamp(r.v, 0, 1); } }
@@ -59,6 +62,7 @@ const shape = M.cells.map(c => { const p = new Path2D(), b = [1e9, 1e9, -1e9, -1
 const sides = arcs.map(() => []); M.cells.forEach((c, i) => c[6].forEach(r => r.forEach(k => sides[k < 0 ? ~k : k].push(i))));
 const arcPath = arcs.map((a, i) => { if (sides[i].length < 2 || sides[i][0] === sides[i][1]) return null; const p = new Path2D(); p.moveTo(a[0], a[1]); for (let j = 2; j < a.length; j += 2) p.lineTo(a[j], a[j + 1]); return p; });
 const inner = new Path2D(), coast = new Path2D(); arcs.forEach((a, i) => { if (arcPath[i]) inner.addPath(arcPath[i]); else { coast.moveTo(a[0], a[1]); for (let j = 2; j < a.length; j += 2) coast.lineTo(a[j], a[j + 1]); } });
+const fence = new Path2D(), zoneAt = new Sim(M, { league: true }).zone; arcs.forEach((a, i) => { if (arcPath[i] && zoneAt[sides[i][0]] !== zoneAt[sides[i][1]]) fence.addPath(arcPath[i]); });      // 地方の境
 const landNb = M.cells.map(() => []); for (const [a, b] of M.land) { landNb[a].push(b); landNb[b].push(a); }
 
 /* ---------- 描画 ---------- */
@@ -133,9 +137,10 @@ function draw(now) {
   cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = '#0a1d2e'; cx.fillRect(0, 0, cv.width, cv.height);
   setT(cx); cx.lineJoin = cx.lineCap = 'round';
   cx.strokeStyle = '#3f6580'; cx.lineWidth = px; const I = M.inset; cx.strokeRect(...I);
-  if (sim.rules.sea.on) { cx.setLineDash([3 * px, 4 * px]); cx.strokeStyle = 'rgba(150,200,230,.34)'; cx.beginPath(); for (const e of M.sea) if (e.length > 2) { cx.moveTo(e[2], e[3]); cx.lineTo(e[4], e[5]); } cx.stroke(); cx.setLineDash([]); }
+  if (sim.rules.sea.on) { cx.setLineDash([3 * px, 4 * px]); cx.strokeStyle = 'rgba(150,200,230,.34)'; cx.beginPath(); for (const e of M.sea) if (e.length > 2) { cx.moveTo(e[2], e[3]); cx.lineTo(e[4], e[5]); } for (const [a, b] of sim.ferry) { cx.moveTo(M.cells[a][2], M.cells[a][3]); cx.lineTo(M.cells[b][2], M.cells[b][3]); } cx.stroke(); cx.setLineDash([]); }
   cx.setTransform(1, 0, 0, 1, 0, 0); cx.drawImage(fillC, 0, 0); cx.drawImage(lineC, 0, 0); setT(cx);
   cx.strokeStyle = '#03101a'; cx.lineWidth = clamp(1.5 * Math.sqrt(view.k), 1.5, 3.5) * px; cx.stroke(border);
+  if (pre()) { const w = clamp(Math.sqrt(view.k) * view.h / 900, .8, 2.4) * px; cx.strokeStyle = '#04101b'; cx.lineWidth = 7 * w; cx.stroke(fence); cx.strokeStyle = '#ffd34d'; cx.lineWidth = 3 * w; cx.stroke(fence); }      // 地方決戦の間は、こえられない地方の境を金色の線で見せる
   if (mine && !quiz) { const g = sim.guard[S.me] > sim.battles; if (g) { cx.strokeStyle = 'rgba(77,216,255,.45)'; cx.lineWidth = clamp(8 * Math.sqrt(view.k), 8, 14) * px; cx.stroke(mine); } cx.strokeStyle = g ? '#c9f4ff' : '#fff'; cx.lineWidth = clamp(2.2 * Math.sqrt(view.k), 2.2, 4) * px; cx.stroke(mine); }
   flashes = flashes.filter(f => now - f.t < 450); for (const f of flashes) { cx.fillStyle = `rgba(255,255,255,${.75 * (1 - (now - f.t) / 450)})`; cx.fill(shape[f.i].p); }
   if (quiz) return drawQuiz(now, s, px);
@@ -158,27 +163,39 @@ function buildRank() {
   rows = [...$('rank').children].map(e => ({ e, no: e.children[0], u: e.querySelector('u'), n: e.querySelector('.bar span'), last: '' }));
   $('total').textContent = sim.teams.length; $('unitname').textContent = sim.unit === 'region' ? '8地方' : '47都道府県';
 }
+function zones() {                            // 自動で見るときの地方決戦: 地方ごとに、いま1位の県と残りの数
+  const on = pre() && !playing(); $('zones').hidden = !on; $('rank').hidden = on; $('rankh').innerHTML = on ? '地方ごとの1位' : sim.stage ? rb(`${pre() ? zoneName(zoneOf(S.me)) : '{全国決戦|ぜんこくけっせん}'}のランキング`) : '領土ランキング（市区町村の数）';
+  if (on) $('zones').innerHTML = ZONES.map((z, i) => { const c = sim.champ(i), t = c < 0 ? sim.lead(i) : c; return `<div class="zn${c < 0 ? '' : ' won'}"><span>${z.name}</span><i class="c" style="background:${css(color[t])}"></i><b>${sim.teams[t].name}</b><small>${c < 0 ? `残り${sim.zalive[i]}` : '勝者'}</small></div>`; }).join('');
+}
 // 順位の行数を、パネルの高さに合わせる(3〜10行)。脱落の一覧は、入る高さがあるときだけ出す
 function fitRank() {
-  const w = $('war'), k = $('rank'), h = w.clientHeight; if (!h) return; let n = 10, tight = false;
+  const w = $('war'), k = pre() && !playing() ? $('zones') : $('rank'), h = w.clientHeight; if (!h) return; let n = 10, tight = false;
   if (getComputedStyle(w).overflowY === 'hidden') { w.classList.remove('tight'); const room = h - (k.getBoundingClientRect().top - w.getBoundingClientRect().top), out = $('outs').previousElementSibling, side = out.offsetLeft > k.offsetLeft + 20, need = side ? 0 : 100; n = Math.floor((room - need) / RH); if (n < 5 && need) { tight = true; n = Math.floor(room / RH); } n = clamp(n, 3, 10); }
   $('war').classList.toggle('tight', tight); if (n !== RN) { RN = n; rows.forEach(r => { r.last = ''; }); panel(); }
 }
 let outKey = '';
 function panel() {
-  const rk = sim.ranking(), top = Math.max(1, sim.count[rk[0]]), pos = new Map(rk.map((t, i) => [t, i])), mine = playing() ? pos.get(S.me) ?? -1 : -1;
+  zones(); const mz = pre() && playing() ? zoneOf(S.me) : -1, rk = sim.ranking().filter(t => mz < 0 || zoneOf(t) === mz), top = Math.max(1, sim.count[rk[0]]), pos = new Map(rk.map((t, i) => [t, i])), mine = playing() ? pos.get(S.me) ?? -1 : -1;
   rows.forEach((r, t) => { const p = pos.has(t) ? pos.get(t) : 99, y = mine >= RN ? (t === S.me ? RN - 1 : p === RN - 1 ? 99 : p) : p, on = y < RN, k = on ? y + ':' + p + '/' + sim.count[t] + '/' + top : 'x'; if (k === r.last) return; r.last = k; r.e.style.transform = `translateY(${Math.min(y, RN) * RH}px)`; r.e.style.opacity = on ? 1 : 0; r.e.setAttribute('aria-hidden', !on); if (on) { r.no.textContent = p + 1; r.u.style.width = sim.count[t] / top * 62 + '%'; r.n.textContent = sim.count[t]; } });
-  $('alive').textContent = sim.alive; $('rank').style.height = Math.min(RN, sim.alive) * RH + 'px';
-  showMe(); const k = sim.out.length + ':' + (sim.out[0]?.team ?? '') + ':' + sim.winner;
-  if (k !== outKey) { outKey = k; $('outs').innerHTML = sim.out.length ? sim.out.map(o => `<li><span>${o.rank}位</span><i class="c" style="background:${css(color[o.team])}"></i><span>${full(o.team)}</span><small>${o.by < 0 ? '領土数で判定' : esc(sim.teams[o.by].name) + (o.why === 'capital' ? 'に県庁を落とされた' : 'が撃破')}</small></li>`).join('') : '<li class="none">まだ脱落はありません</li>'; }
+  $('alive').textContent = rk.length; $('total').textContent = mz >= 0 ? ZONES[mz].prefs.length : sim.stage === 2 ? ZONES.length : sim.teams.length; $('rank').style.height = Math.min(RN, rk.length) * RH + 'px';
+  showMe(); const outs = sim.out.filter(o => mz >= 0 ? zoneOf(o.team) === mz : sim.stage !== 2 || o.rank <= ZONES.length), k = sim.stage + ':' + sim.out.length + ':' + (sim.out[0]?.team ?? '') + ':' + sim.winner;
+  if (k !== outKey) { outKey = k; $('outs').classList.toggle('norank', pre() && mz < 0); $('outs').innerHTML = outs.length ? outs.map(o => `<li><span>${mz >= 0 ? zoneRank(o) : o.rank}位</span><i class="c" style="background:${css(color[o.team])}"></i><span>${full(o.team)}</span><small>${o.by < 0 || o.why === 'judge' ? '領土数で判定' : esc(sim.teams[o.by].name) + (o.why === 'capital' ? 'に県庁を落とされた' : 'が撃破')}</small></li>`).join('') : '<li class="none">まだ脱落はありません</li>'; }
 }
 
 /* ---------- 演出 ---------- */
 let cardT, banT; const name = (t, k = 'name') => esc(sim.teams[t][k]);
 const replay = (el, ms) => { el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); return ms && setTimeout(() => el.classList.remove('on'), ms); };
-function cardOut(o) { const c = $('card'); c.classList.remove('good'); c.innerHTML = `<div class="r">${o.rank}位 <em>脱落</em></div><div class="n" style="color:${css(color[o.team])}">${full(o.team)}</div><div class="b"><i class="c" style="background:${css(color[o.by])}"></i>${name(o.by)}が${o.why === 'capital' ? '県庁を攻略' : '撃破'}</div>`; clearTimeout(cardT); cardT = replay(c, 2600); }
+function cardOut(o) { const c = $('card'); c.classList.remove('good'); c.innerHTML = `<div class="r">${pre() ? `${rb(ZN[zoneOf(o.team)])} ${zoneRank(o)}位` : `${o.rank}位`} <em>脱落</em></div><div class="n" style="color:${css(color[o.team])}">${full(o.team)}</div><div class="b"><i class="c" style="background:${css(color[o.by])}"></i>${name(o.by)}が${o.why === 'capital' ? '県庁を攻略' : o.why === 'judge' ? '領土数で勝利' : '撃破'}</div>`; clearTimeout(cardT); cardT = replay(c, 2600); }
 function cardBack(t, why = Z.ruby('{反乱|はんらん}で{復活|ふっかつ}。しばらく{攻|せ}められにくい')) { const c = $('card'); c.classList.add('good'); c.innerHTML = `<div class="r"><em>復活</em></div><div class="n" style="color:${css(color[t])}">${name(t)}</div><div class="b"><span>${why}</span></div>`; clearTimeout(cardT); cardT = replay(c, 2600); }
 function bannerShow(t, v = '') { $('banner').innerHTML = `<div class="t">${t}</div>${v ? `<div class="v">${v}</div>` : ''}`; clearTimeout(banT); banT = replay($('banner'), 3400); }
+const champs = () => `<ul class="champs">${ZONES.map((_, z) => { const t = sim.champ(z); return `<li${P && t === S.me ? ' class="me"' : ''}><small>${rb(ZN[z])}</small><b><i class="c" style="background:${css(color[t])}"></i>${full(t)}</b></li>`; }).join('')}</ul>`;
+function zoneShow(z) {                       // 地方の勝者が決まった
+  const t = sim.champ(z); if (t < 0 || !pre()) return; const me = P && t === S.me, last = !left(); bannerShow(rb(`${zoneName(z)}の{勝者|しょうしゃ}`), `<span style="color:${css(color[t])}">${full(t)}</span>${me ? `<small>${rb('{全国決戦|ぜんこくけっせん}に{進|すす}みます')}</small>` : ''}`); play('chime', me); if (me || last) freeze = Math.max(freeze, performance.now() + (S.speed <= 10 ? 2400 : 1000));
+}
+function finalShow() {                       // 全部の地方の勝者がそろった。遊ぶモードはボタンを押すまで始めない。自動で見るモードは、勝者の一覧を見せてから進む
+  labels = new Map(); outKey = meKey = ''; borderDirty = dirty = true; placeLabels(); panel(); fitRank(); music(); clearFx(); if (P) { play('chime', true); keep(); return menu('final'); }
+  const e = epoch, ms = S.speed <= 10 ? 4600 : 2200; freeze = performance.now() + ms; play('opening'); cover(`<div class="z">全国決戦</div><div class="s">地方の勝者がそろいました</div>${champs()}`); setTimeout(() => e === epoch && !ended && hideCover(), ms - 300);
+}
 function cover(html, win) { const c = $('cover'); c.innerHTML = html; c.classList.toggle('win', !!win); replay(c); }
 const hideCover = () => $('cover').classList.remove('on', 'win');
 const clearFx = () => { clearTimeout(cardT); clearTimeout(banT); $('card').classList.remove('on'); $('banner').classList.remove('on'); hideCover(); };
@@ -188,14 +205,14 @@ let snd = null;
 function audio() { if (!snd) { try { snd = new window.BattleSound(); } catch { return; } setVol(); } snd.c.resume?.(); }
 function setVol() { if (!snd) return; snd.out.gain.value = (S.vol / 100) ** 1.5 * 3; snd.bgm.gain.value = S.bgm ? quiz ? .2 : .55 : 0; snd.se.gain.value = S.se ? 1 : 0; }
 const play = (k, ...a) => { if (snd && S.se) snd[k](...a); };
-function music() { if (snd) { snd.level = sim.alive <= 2 ? 2 : sim.alive <= 10 && sim.teams.length > 10 || sim.alive <= 4 ? 1 : 0; snd.music(sim.winner >= 0 && ended ? 'win' : running ? 'war' : null); } }
+function music() { if (snd) { snd.level = pre() ? 0 : sim.alive <= 2 ? 2 : sim.alive <= 10 && sim.teams.length > 10 || sim.alive <= 4 ? 1 : 0; snd.music(sim.winner >= 0 && ended ? 'win' : running ? 'war' : null); } }
 
 /* ---------- 進行 ---------- */
 const BASE = 27;                             // 1倍のときの1秒あたりの戦闘数(標準ルールで約12分)
 let acc = 0, last = 0, calm = 0, freeze = 0, hits = new Set(), ended = false, epoch = 0, fast = false;
 function reset() {
   epoch++; quiz = null; cam = null; $('quiz').hidden = true; setVol(); P = playing() ? { gauge: 1, asked: 0, right: 0, rev: 0, down: false, log: [], prefs: [], keys: [] } : null; running = started = ended = fast = false; acc = calm = freeze = 0; hits = new Set(); flashes = []; dying = []; labels = new Map(); outKey = ''; clearFx();
-  sim = new Sim(M, { seed: +$('seed').value || 1, unit: playing() ? 'pref' : S.unit, rules: liveRules() }); color = palette(sim); buildRank(); placeLabels(); panel(); fitRank(); stale = true; music(); buttons();
+  sim = new Sim(M, { seed: +$('seed').value || 1, unit: playing() ? 'pref' : S.unit, rules: liveRules(), league: S.league }); color = palette(sim); buildRank(); placeLabels(); panel(); fitRank(); stale = true; music(); buttons();
 }
 const NEXT = '{次|つぎ}の{対戦|たいせん}へ';      // 対戦が終わってからの道は1本: 優勝画面 →「次の対戦へ」→ 確認のカード →「対戦開始」
 function buttons() { $('play').innerHTML = Z.ruby(ended || sim.winner >= 0 ? NEXT : running ? '{一時停止|いちじていし}' : started ? '{再開|さいかい}' : '{対戦開始|たいせんかいし}'); $('skip').disabled = fast || sim.winner >= 0; $('again').disabled = !started;
@@ -203,7 +220,7 @@ function buttons() { $('play').innerHTML = Z.ruby(ended || sim.winner >= 0 ? NEX
 function start() {
   audio();
   if (sim.winner >= 0) { newSeed(); reset(); menu('ready'); return; }      // 次の対戦へ: 最初の状態にもどして、確認のカードを出す。「対戦開始」を押すまで始めない
-  if (!started) { started = true; const slow = S.speed <= 3; if (slow) { const e = epoch; freeze = performance.now() + 2600; cover(P ? `<div class="a">${full(S.me)}で{IN}</div><div class="z">バトルロワイヤル</div><div class="s">${Z.ruby('クイズに{答|こた}えて、{最後|さいご}まで{残|のこ}ろう')}</div>`.replace('{IN}', Z.ruby('{出陣|しゅつじん}！')) : `<div class="a">${$('unitname').textContent}</div><div class="z">バトルロワイヤル</div><div class="s">最後に残るのは、どこ？</div>`); play('opening'); setTimeout(() => e === epoch && !ended && hideCover(), 2400); } }
+  if (!started) { started = true; const slow = S.speed <= 3; if (slow) { const e = epoch; freeze = performance.now() + 2600; cover(P ? `<div class="a">${full(S.me)}で{IN}</div><div class="z">${sim.league ? rb('{地方別決戦|ちほうべつけっせん}') : 'バトルロワイヤル'}</div><div class="s">${Z.ruby(sim.league ? `まずは${zoneName(zoneOf(S.me))}の{勝者|しょうしゃ}になって、{全国決戦|ぜんこくけっせん}に{進|すす}もう` : 'クイズに{答|こた}えて、{最後|さいご}まで{残|のこ}ろう')}</div>`.replace('{IN}', Z.ruby('{出陣|しゅつじん}！')) : `<div class="a">${$('unitname').textContent}</div><div class="z">${sim.league ? '地方別決戦' : 'バトルロワイヤル'}</div><div class="s">${sim.league ? '地方ごとの勝者が、全国決戦に進みます' : '最後に残るのは、どこ？'}</div>`); play('opening'); setTimeout(() => e === epoch && !ended && hideCover(), 2400); } }
   running = true; music(); buttons(); keep();
 }
 function pause() { running = false; music(); buttons(); keep(); }
@@ -211,13 +228,13 @@ function pause() { running = false; music(); buttons(); keep(); }
 const GAME = 'todofuken-game'; let kept = 0;
 function keep() {
   kept = performance.now(); if (!P || !started || P.over) return; const { gauge, asked, right, rev, log, prefs, keys } = P;
-  try { localStorage.setItem(GAME, JSON.stringify({ v: 1, me: S.me, n: sim.count[S.me], alive: sim.alive, seed: sim.seed, calm, hits: [...hits], P: { gauge: Math.min(3, gauge + (quiz?.type === 'battle' && !quiz.done ? 1 : 0)), asked, right, rev, log, prefs, keys }, sim: sim.dump() })); } catch { }      // 答える前のクイズは出さなかったことにして、ゲージを返す
+  try { localStorage.setItem(GAME, JSON.stringify({ v: 1, me: S.me, league: sim.league, n: sim.count[S.me], alive: sim.alive, seed: sim.seed, calm, hits: [...hits], P: { gauge: Math.min(3, gauge + (quiz?.type === 'battle' && !quiz.done ? 1 : 0)), asked, right, rev, log, prefs, keys }, sim: sim.dump() })); } catch { }      // 答える前のクイズは出さなかったことにして、ゲージを返す
 }
 const unkeep = () => { try { localStorage.removeItem(GAME); } catch { } };
 function kepts() { try { const d = JSON.parse(localStorage.getItem(GAME) || 'null'); return d?.v === 1 && M.prefs[d.me] && d.P && d.sim ? d : null; } catch { return null; } }
 function resume() {                          // 保存した対戦の続き
-  const d = kepts(), was = S.me; if (!d) return false; S.me = d.me; $('seed').value = d.seed; closeMenu(); setMode('play');
-  if (!sim.load(d.sim)) { unkeep(); S.me = was; menu('mode'); return false; }
+  const d = kepts(), was = [S.me, S.league]; if (!d) return false; S.me = d.me; S.league = !!d.league; $('seed').value = d.seed; closeMenu(); setMode('play');
+  if (!sim.load(d.sim)) { unkeep(); [S.me, S.league] = was; menu('mode'); return false; }
   const num = (v, a, b) => clamp(Number.isFinite(v) ? v : 0, a, b), list = (a, f) => Array.isArray(a) ? a.filter(f) : [], q = d.P; save();
   Object.assign(P, { gauge: num(q.gauge, 0, 3), asked: num(q.asked, 0, 1e6), right: num(q.right, 0, 1e6), rev: num(q.rev, 0, LIVES), log: list(q.log, l => M.cells[l?.c]), prefs: list(q.prefs, p => M.prefs[p]), keys: list(q.keys, k => Z.byKey.has(k)) });
   P.down = !sim.count[S.me] && P.rev < LIVES; calm = num(d.calm, 0, 1e6); hits = new Set(list(d.hits, Number.isFinite)); started = true; stale = borderDirty = dirty = true; labels = new Map(); outKey = meKey = ''; placeLabels(); panel(); fitRank();
@@ -234,16 +251,17 @@ function handle(ev, now, quiet) {
   if (ev.changes.length) borderDirty = dirty = true;
   if (quiet) return;
   if (ev.revive !== undefined) { cardBack(ev.revive, P && ev.revive === S.me ? Z.ruby('クイズに{正解|せいかい}して{復活|ふっかつ}した') : undefined); play('revive'); }
+  if (ev.stage === 2) return finalShow();
   if (ev.out && !ev.win && sim.winner < 0) {
     calm = 0; const me = P && ev.outs.find(o => o.team === S.me); cardOut(me || ev.out); if (me) { P.down = true; freeze = now + 1600; }
-    const key = [2, 4, 10].find(k => ev.outs.some(o => o.rank - 1 === k) && (k < 10 || sim.teams.length > 10)) || 0;
+    const key = pre() ? 0 : [2, 4, 10].find(k => ev.outs.some(o => o.rank - 1 === k) && (k < 10 || sim.teams.length > 10)) || 0;
     if (key && !hits.has(key)) {
       hits.add(key); const r = sim.ranking();
       if (key === 2) { bannerShow('決勝戦', `<span style="color:${css(color[r[0]])}">${name(r[0], 'short')}</span><small>対</small><span style="color:${css(color[r[1]])}">${name(r[1], 'short')}</span>`); if (S.speed <= 10) freeze = now + 1700; }
       else bannerShow(`ベスト${key} 決定`);
       play('chime', key === 2);
     } else play('drop');
-    music();
+    music(); if (ev.zone !== undefined) { if (quiz) quiz.zone = ev.zone; else if (!(me && P.rev < LIVES)) zoneShow(ev.zone); }      // クイズの途中や、自分が復活するかもしれないときは、あとで見せる
   } else if (ev.changes.length) play('tick');
   if (sim.winner >= 0) quiz ? quiz.fin = true : finish();
 }
@@ -262,7 +280,8 @@ function frame(now) {
   if (fast && sim.winner < 0) { const e = performance.now(); let ev; while (performance.now() - e < 14 && sim.winner < 0) ev = sim.step(); stale = true; borderDirty = true; if (sim.winner >= 0) { finish(); } }
   else if (running && !quiz && !menuOpen && sim.winner < 0 && now >= freeze) {
     calm += dt * S.speed; const boost = 1 + Math.max(0, (calm - 75) / 25) ** 2;      // 膠着が続いたら少しずつ加速する
-    acc = Math.min(acc + dt * BASE * S.speed * boost, 40000); const e = performance.now();
+    acc = Math.min(acc + dt * BASE * (waiting() ? Math.max(S.speed, 3) * 6 : S.speed) * boost, 40000);      // ほかの地方を待つ間は早送り
+    const e = performance.now();
     while (acc >= 1 && sim.winner < 0) { acc--; const ev = sim.step(); if (!ev) break; if (P) track(ev); handle(ev, now, false); if (now < freeze) { acc = 0; break; } if (performance.now() - e > 12) { acc = Math.min(acc, 1); break; } }
   }
   if (running && P && now - kept > 3000) keep();
@@ -302,7 +321,7 @@ $('rules').oninput = e => {
   else { S.rules[k].on = t.checked; row.classList.toggle('off', !t.checked); for (const x of row.querySelectorAll('[type=radio]')) x.disabled = !t.checked; }
   applyRules();
 };
-$('unit').value = S.unit; $('unit').onchange = e => { S.unit = e.target.value; save(); stopSurvey(); $('oddsout').innerHTML = ''; reset(); };
+$('unit').value = S.unit; $('unit').onchange = e => { S.unit = e.target.value; if (S.unit === 'region') S.league = false; save(); stopSurvey(); $('oddsout').innerHTML = ''; reset(); };
 $('seed').onchange = e => { const v = parseInt(e.target.value.normalize('NFKC'), 10); e.target.value = v > 0 ? v : 1; reset(); };
 $('reseed').onclick = () => { newSeed(); reset(); };
 
@@ -310,10 +329,10 @@ $('reseed').onclick = () => { newSeed(); reset(); };
 let job = 0; function stopSurvey() { job++; $('survey').textContent = '調べる'; $('prog').hidden = true; }
 $('survey').onclick = () => {
   if ($('survey').textContent === 'やめる') return stopSurvey();
-  const id = ++job, N = +$('games').value, rules = clone(S.rules), unit = S.unit, T = sim.teams, col = color, win = T.map(() => 0), sum = T.map(() => 0), seed0 = Math.floor(Math.random() * 1e9); let done = 0, g = null;
+  const id = ++job, N = +$('games').value, rules = clone(S.rules), unit = S.unit, league = S.league, T = sim.teams, col = color, win = T.map(() => 0), sum = T.map(() => 0), seed0 = Math.floor(Math.random() * 1e9); let done = 0, g = null;
   $('survey').textContent = 'やめる'; $('prog').hidden = false;
   const show = () => { $('prog').firstElementChild.style.width = done / N * 100 + '%'; $('prog').lastElementChild.textContent = `${done} / ${N}回`; if (!done) return; const o = T.map((_, i) => i).sort((a, b) => win[b] - win[a] || sum[a] - sum[b]), m = Math.max(1, win[o[0]]); $('oddsout').innerHTML = `<div class="od h"><span></span><i></i><span></span><span>優勝した割合</span><span>平均順位</span></div>` + o.map((t, i) => `<div class="od"><span>${i + 1}</span><i class="c" style="background:${css(col[t])}"></i><span>${esc(T[t].name)}</span><span style="display:flex;align-items:center;gap:8px"><u style="width:${win[t] / m * 60}%;background:${css(col[t])}"></u>${(win[t] / done * 100).toFixed(1)}%</span><span>${(sum[t] / done).toFixed(1)}位</span></div>`).join(''); };
-  let shown = 0; const go = () => { if (id !== job) return; const t0 = performance.now(); while (performance.now() - t0 < 22 && done < N) { g ||= new Sim(M, { seed: seed0 + done, unit, rules }); for (let i = 0; i < 2000 && g.winner < 0; i++) g.step(); if (g.winner >= 0) { win[g.winner]++; sum[g.winner]++; for (const o of g.out) sum[o.team] += o.rank; g = null; done++; } }
+  let shown = 0; const go = () => { if (id !== job) return; const t0 = performance.now(); while (performance.now() - t0 < 22 && done < N) { g ||= new Sim(M, { seed: seed0 + done, unit, rules, league }); for (let i = 0; i < 2000 && g.winner < 0; i++) g.step(); if (g.winner >= 0) { win[g.winner]++; sum[g.winner]++; for (const o of g.out) sum[o.team] += o.rank; g = null; done++; } }
     if (performance.now() - shown > 300 || done === N) { shown = performance.now(); show(); } if (done < N) setTimeout(go, 4); else { $('survey').textContent = '調べる'; $('prog').hidden = true; } }; go();
 };
 
@@ -345,12 +364,12 @@ function track(ev) {
 }
 const MORALE = ['とても{低|ひく}い', '{低|ひく}い', 'ふつう', '{高|たか}い', 'とても{高|たか}い'];      // 士気の5段階。高いほど戦いに強い
 let meKey = ''; function showMe() {
-  if (!P) return; const n = sim.count[S.me], g = Math.floor(P.gauge), alive = n > 0, ok = alive && started && !quiz && g > 0 && sim.winner < 0, gone = !alive && sim.winner < 0 && P.rev >= LIVES, x = started && sim.winner < 0 && P.gauge < 3 ? Math.round(sim.pinch(S.me) * 10) / 10 : 1, hot = x >= 1.2, safe = alive && sim.winner < 0 ? Math.ceil(Math.max(0, sim.guard[S.me] - sim.battles) / GUARD * 10) : 0, mo = !sim.rules.morale.on || !alive ? -1 : [-1.2, -.4, .4, 1.2].filter(v => sim.morale[S.me] >= v).length, key = [n, g, ok, hot && x, safe, mo, gone, started, ended, S.me].join();
+  if (!P) return; const n = sim.count[S.me], g = Math.floor(P.gauge), alive = n > 0, wait = alive && waiting() && started, ok = alive && started && !quiz && g > 0 && sim.winner < 0 && !wait, gone = !alive && sim.winner < 0 && P.rev >= LIVES, x = started && sim.winner < 0 && P.gauge < 3 ? Math.round(sim.pinch(S.me) * 10) / 10 : 1, hot = x >= 1.2, safe = alive && sim.winner < 0 ? Math.ceil(Math.max(0, sim.guard[S.me] - sim.battles) / GUARD * 10) : 0, mo = !sim.rules.morale.on || !alive ? -1 : [-1.2, -.4, .4, 1.2].filter(v => sim.morale[S.me] >= v).length, key = [n, g, ok, hot && x, safe, mo, gone, started, ended, wait && left(), S.me].join();
   [...$('gauge').children].forEach((e, i) => { e.firstChild.style.width = clamp(P.gauge - i, 0, 1) * 100 + '%'; }); if (key === meKey) return; meKey = key;
   $('gauge').setAttribute('aria-label', `ゲージ ${g}問分`); [...$('gauge').children].forEach((e, i) => e.classList.toggle('full', i < g)); $('mename').innerHTML = full(S.me); $('mename').previousElementSibling.style.background = css(color[S.me]);
   $('morale').hidden = !sim.rules.morale.on; $('morale').dataset.lv = mo; $('mlabel').innerHTML = rb('{士気|しき}'); $('mword').innerHTML = mo < 0 ? '' : rb(MORALE[mo]); [...$('morale').querySelectorAll('i')].forEach((e, i) => e.classList.toggle('on', i <= mo));
-  $('me').classList.toggle('hot', hot); $('me').classList.toggle('safe', safe > 0); $('me').style.setProperty('--safe', safe * 10 + '%'); $('pinch').innerHTML = safe ? rb('{守|まも}られています！ {攻|せ}められにくいよ') : hot ? rb(`{劣勢|れっせい}！ ゲージが${x}{倍|ばい}の{速|はや}さでたまる`) : ''; $('mestat').innerHTML = rb(alive ? `${n}の{市区町村|しくちょうそん}` : '{脱落|だつらく}'); $('ask').disabled = !ok; $('ask').classList.toggle('ready', ok);
-  $('ask').innerHTML = (t => t.split('/').map(x => `<span>${rb(x)}</span>`).join(''))(sim.winner >= 0 ? '{対戦|たいせん}がおわりました' : gone ? 'このあとは{見学|けんがく}です' : !started ? '{対戦開始|たいせんかいし}をおしてね' : g ? `クイズにちょうせん/（あと${g}{問|もん}）` : 'ゲージをためています');
+  $('me').classList.toggle('hot', hot); $('me').classList.toggle('wait', wait); $('me').classList.toggle('safe', safe > 0); $('me').style.setProperty('--safe', safe * 10 + '%'); $('pinch').innerHTML = wait ? rb(`あと${left()}つの{地方|ちほう}の{決着|けっちゃく}を{待|ま}っています`) : safe ? rb('{守|まも}られています！ {攻|せ}められにくいよ') : hot ? rb(`{劣勢|れっせい}！ ゲージが${x}{倍|ばい}の{速|はや}さでたまる`) : ''; $('mestat').innerHTML = rb(alive ? `${n}の{市区町村|しくちょうそん}` : '{脱落|だつらく}'); $('ask').disabled = !ok; $('ask').classList.toggle('ready', ok);
+  $('ask').innerHTML = (t => t.split('/').map(x => `<span>${rb(x)}</span>`).join(''))(sim.winner >= 0 ? '{対戦|たいせん}がおわりました' : gone ? 'このあとは{見学|けんがく}です' : wait ? '{全国決戦|ぜんこくけっせん}を/{待|ま}っています' : !started ? '{対戦開始|たいせんかいし}をおしてね' : g ? `クイズにちょうせん/（あと${g}{問|もん}）` : 'ゲージをためています');
 }
 function spot() {                            // いま戦っている境目から、正解したら取る場所を選ぶ(問題の県とは別)
   const w = new Map(), lost = new Set(); for (const [, b] of sim.edgesOf(S.me)) w.set(b, .05); if (!w.size) return null;
@@ -419,7 +438,7 @@ function settle(ok) {
   play(ok ? 'right' : 'wrong'); P.asked++; if (ok) P.right++;
   if (q.type === 'battle' && ok) { const low = sim.rules.morale.on && sim.morale[S.me] < .45, ev = sim.boost(S.me, q.cell, sim.gain(S.me, GAIN[q.lv - 1]), HELP); q.took = ev.changes.filter(c => c[2] === S.me).map(c => c[0]); got = q.took.length; handle(ev, performance.now(), false); msg = `${got}か{所|しょ}の{領土|りょうど}を{取|と}った！ ${low ? '{士気|しき}も{上|あ}がったよ' : 'いきおいもついたよ'}`; }
   else if (q.type === 'battle') msg = '{領土|りょうど}はへりません。' + (!S.miss ? '' : (Z.forms(Z.byKey.get(q.key)).length > 1 ? 'べつの{聞|き}き{方|かた}で' : 'あとで') + '、もう{一度|いちど}{出|で}るよ');
-  if (q.type === 'revive') { P.rev++; if (ok) { const ev = sim.revive(S.me, sim.reviveSize(), HELP * 1.5, GUARD); got = ev.changes.length; P.log = []; P.gauge = 3; handle(ev, performance.now(), false); msg = `${got}か{所|しょ}の{領土|りょうど}で{再|さい}スタート！ ゲージも{満|まん}タン！ しばらくは{攻|せ}められにくいよ`; } else msg = P.rev < LIVES ? 'もう1{問|もん}ちょうせんできます' : 'このあとは{見学|けんがく}です'; }
+  if (q.type === 'revive') { P.rev++; if (ok) { const ev = sim.revive(S.me, sim.reviveSize(S.me), HELP * 1.5, GUARD); got = ev.changes.length; P.log = []; P.gauge = 3; handle(ev, performance.now(), false); msg = `${got}か{所|しょ}の{領土|りょうど}で{再|さい}スタート！ ゲージも{満|まん}タン！ しばらくは{攻|せ}められにくいよ`; } else msg = P.rev < LIVES ? 'もう1{問|もん}ちょうせんできます' : 'このあとは{見学|けんがく}です'; }
   if (q.mode === 'choice') [...$('qa').children].forEach((e, i) => { e.disabled = true; e.classList.toggle('yes', !!q.opts[i].ok); e.classList.toggle('no', q.pick === q.opts[i] && !q.opts[i].ok); }); else { const A = q.pads?.some(x => x.S.length) ? q.pads : null; $('qa').className = ''; $('qa').innerHTML = `<p class="kanji">${rb(Z.pref(q.p))}</p>${A ? models(A) : ''}`; if (A) drawModels(A); }
   $('qpass').hidden = true; $('quiz').querySelector('.qs').hidden = true; $('qr').className = ok ? 'ok' : 'ng'; const map = q.miss >= 0 && q.mode === 'map' ? `えらんだのは${Z.pref(q.miss)}。` : '';
   $('qr').innerHTML = `<b>${rb(ok ? '{正解|せいかい}！' : 'ざんねん')}</b><p>${rb(map + q.exp + (q.pick?.note || ''))}</p>${msg ? `<p class="gain">${rb(msg)}</p>` : ''}<button class="main" id="qnext">つづける</button>`;
@@ -427,7 +446,7 @@ function settle(ok) {
 }
 function next() {
   const q = quiz; if (q.type === 'revive' && !q.ok && P.rev < LIVES) return askRevive();
-  shut(); if (q.fin) finish(); else if (q.far && q.took?.length) showTook(q.took);
+  shut(); if (q.fin) finish(); else if (pre() && (q.zone !== undefined || q.type === 'revive' && !q.ok)) zoneShow(zoneOf(S.me)); else if (q.far && q.took?.length) showTook(q.took);
 }
 let tour = null; function showTook(cells) {     // 離れた県の問題に正解したとき、取った領土を見せてから元の地図へもどる
   const b = [1e9, 1e9, -1e9, -1e9], e = epoch, me = tour = { e }; for (const c of cells) { const x = shape[c].b; b[0] = Math.min(b[0], x[0]); b[1] = Math.min(b[1], x[1]); b[2] = Math.max(b[2], x[2]); b[3] = Math.max(b[3], x[3]); }
@@ -438,7 +457,7 @@ let tour = null; function showTook(cells) {     // 離れた県の問題に正�
 function shut() { quiz = null; $('quiz').hidden = true; setVol(); fly(backTo?.k ? backTo : { k: 1, x: (view.w - M.w * view.base) / 2, y: (view.h - M.h * view.base) / 2 }); freeze = Math.max(freeze, performance.now() + 500); meKey = ''; panel(); (P && !$('ask').disabled ? $('ask') : $('play')).focus({ preventScroll: true }); }
 addEventListener('keydown', e => { if (quiz && !menuOpen && !quiz.done && quiz.mode === 'choice' && /^[1-4]$/.test(e.key)) $('qa').children[e.key - 1]?.click(); });
 function result() {
-  const w = sim.winner === S.me, r = w ? 1 : sim.out.find(o => o.team === S.me)?.rank; return rb((w ? 'おめでとう！' : `${Z.pref(S.me)}は${r}{位|い}`) + (P.asked ? ` クイズは${P.asked}{問中|もんちゅう}${P.right}{問|もん}{正解|せいかい}` : ''));
+  const w = sim.winner === S.me, r = w ? 1 : sim.out.find(o => o.team === S.me)?.rank, o = sim.out.find(o => o.team === S.me), z = sim.league && zoneName(zoneOf(S.me)); return rb((w ? 'おめでとう！' : z ? r > ZONES.length ? `${Z.pref(S.me)}は${z}で${zoneRank(o)}{位|い}` : `${Z.pref(S.me)}は{全国|ぜんこく}${r}{位|い}（${z}の{勝者|しょうしゃ}）` : `${Z.pref(S.me)}は${r}{位|い}`) + (P.asked ? ` クイズは${P.asked}{問中|もんちゅう}${P.right}{問|もん}{正解|せいかい}` : ''));
 }
 
 /* クリアした(その県を選んで優勝した)都道府県。この端末のブラウザだけに保存。{ 県番号: { n: 回数, first: 初めてクリアした日時 } } */
@@ -457,6 +476,7 @@ function setMode(m) { mode = m; document.body.classList.toggle('play', playing()
 // たまに使うもの(記録(自動では勝率)・ルール・遊び方・音・ふりがな・間違った問題の出し方・最初から・出典)を「メニュー」にまとめる。どれも地図の上に重ねたカードで開き、左上で1つ前へ、右上で元の画面(対戦や優勝画面)へ戻る。
 // 中身の本物(#sound・#src・#log・#rule・#odds)は、開くときに #menu へ移し、閉じるときに元の場所へ戻す
 const PAGE = { log: '{記録|きろく}', rule: 'ルール', odds: '勝率を調べる', mode: '{遊|あそ}び{方|かた}を{選|えら}ぶ', pref: '{自分|じぶん}の{県|けん}を{選|えら}ぶ' }, CHANGE = '{遊|あそ}び{方|かた}を{変|か}える', LEAVE = '{元|もと}の{画面|がめん}に{戻|もど}る'; let page = [];
+const FORM = [['{全国|ぜんこく}いっせい', '47{都道府県|とどうふけん}が、/いっせいに{戦|たたか}います。'], ['{地方別決戦|ちほうべつけっせん}', '{地方|ちほう}の{中|なか}で{勝者|しょうしゃ}を{決|き}めてから、/{勝者|しょうしゃ}どうしで{全国決戦|ぜんこくけっせん}をします。']];      // 対戦の進め方(遊ぶモード・自動で見るモードの両方に効く)
 function stow() {
   const m = $('menu'); if (m.contains($('sound'))) { $('more').before($('sound')); $('panel').append($('src')); }
   for (const k of ['log', 'rule', 'odds']) if (m.contains($(k))) { $(k).hidden = true; $('pages').append($(k)); }
@@ -474,17 +494,21 @@ function moreMenu(from) {
 $('more').onclick = () => moreMenu(); addEventListener('keydown', e => { if (e.key === 'Escape' && menuOpen) ($('pback') || $('pclose') || $('mback'))?.click(); });
 // k: 開く画面、via: メニューからたどって来たか(来たときは「1つ前へ」を出す)
 function menu(k, via = false) {
-  stow(); menuOpen = true; page = [k, via]; behind(true); const m = $('menu'), own = ['log', 'rule', 'odds'].includes(k), bar = own || via, title = k === 'mode' && via ? CHANGE : PAGE[k]; m.hidden = false; m.className = k + (bar ? ' card page' : ['more', 'again', 'ready'].includes(k) ? ' card' : ''); m.setAttribute('aria-label', k === 'more' ? 'メニュー' : k === 'again' ? '最初からやり直す' : k === 'ready' ? '次の対戦' : Z.plain(title));
+  stow(); menuOpen = true; page = [k, via]; behind(true); const m = $('menu'), own = ['log', 'rule', 'odds'].includes(k), bar = own || via, title = k === 'mode' && via ? CHANGE : PAGE[k]; m.hidden = false; m.className = k + (bar ? ' card page' : ['more', 'again', 'ready', 'final'].includes(k) ? ' card' : ''); m.setAttribute('aria-label', k === 'more' ? 'メニュー' : k === 'again' ? '最初からやり直す' : k === 'ready' ? '次の対戦' : k === 'final' ? '全国決戦' : Z.plain(title));
   const back = started && !bar ? `<button id="mback">${rb(LEAVE)}</button>` : '', d = P && started && !P.over ? null : kepts(), box = x => { m.innerHTML = `<div class="box">${bar ? `<div class="mbar">${via ? `<button id="pback">${k === 'pref' ? rb('{遊|あそ}び{方|かた}') : 'メニュー'}</button>` : ''}<h2>${rb(title)}</h2><button id="pclose">${rb(LEAVE)}</button></div>` : title ? `<h2>${rb(title)}</h2>` : ''}${bar && !own ? `<div class="mbody">${x}</div>` : x}</div>`; if (bar) { $('pclose').onclick = exit; if (via) $('pback').onclick = () => k === 'pref' ? menu('mode', true) : moreMenu(k); } };
   if (own) { box(''); m.firstElementChild.append($(k)); $(k).hidden = false; $(k).scrollTop = 0; if (k === 'log') { if (logPref < 0) logPref = S.me; drawLog(); } if (k === 'rule') fitRule(); $(via ? 'pback' : 'pclose').focus({ preventScroll: true }); return; }
-  if (k === 'mode') { box(`${d ? `<button id="mcont" class="main"><b>${rb('つづきから')}</b><span>${rb(`${Z.pref(d.me)}${d.n ? `（${d.n}の{市区町村|しくちょうそん}）` : ''}　{残|のこ}り${d.alive}{都道府県|とどうふけん}`)}</span></button>` : ''}<div class="two"><button id="mplay"><b>${rb('{県|けん}を{選|えら}んで{遊|あそ}ぶ')}</b><span>${rb('クイズに{答|こた}えて、{自分|じぶん}の{県|けん}を{勝|か}たせよう')}</span></button><button id="mauto"><b>${rb('{自動|じどう}で{見|み}る')}</b><span>${rb('47{都道府県|とどうふけん}の{戦|たたか}いをながめる')}</span></button></div><div class="mf">${back}<button class="fs" hidden></button></div>`); fsShow(); $('mplay').onclick = () => menu('pref', via); $('mauto').onclick = () => { closeMenu(); setMode('auto'); }; if (d) $('mcont').onclick = resume; (d ? $('mcont') : $('mplay')).focus(); }
+  if (k === 'mode') { box(`${d ? `<button id="mcont" class="main"><b>${rb('つづきから')}</b><span>${ph(`${Z.pref(d.me)}${d.n ? `（${d.n}の{市区町村|しくちょうそん}）` : ''}　/${d.league ? '{地方別決戦|ちほうべつけっせん}　/' : ''}{残|のこ}り${d.alive}{都道府県|とどうふけん}`)}</span></button>` : ''}<fieldset class="fm" aria-label="対戦の進め方">${FORM.map(([t], i) => `<label><input type="radio" name="fm" value="${i}" ${!!i === S.league ? 'checked' : ''}><span><span>${rb(t)}</span></span></label>`).join('')}<p id="fnote">${ph(FORM[+S.league][1])}</p></fieldset><div class="two"><button id="mplay"><b>${rb('{県|けん}を{選|えら}んで{遊|あそ}ぶ')}</b><span>${rb('クイズに{答|こた}えて、{自分|じぶん}の{県|けん}を{勝|か}たせよう')}</span></button><button id="mauto"><b>${rb('{自動|じどう}で{見|み}る')}</b><span>${rb('47{都道府県|とどうふけん}の{戦|たたか}いをながめる')}</span></button></div><div class="mf">${back}<button class="fs" hidden></button></div>`); fsShow(); m.querySelector('.fm').onchange = e => { S.league = e.target.value === '1'; $('fnote').innerHTML = ph(FORM[+S.league][1]); if (S.league) $('unit').value = S.unit = 'pref'; save(); stopSurvey(); $('oddsout').innerHTML = ''; if (!started) reset(); }; $('mplay').onclick = () => menu('pref', via); $('mauto').onclick = () => { closeMenu(); setMode('auto'); }; if (d) $('mcont').onclick = resume; (d ? $('mcont') : $('mplay')).focus(); }
   else if (k === 'more') m.innerHTML = `<div class="box"><h2>メニュー</h2><div class="mi"><button id="mlog">${playing() ? rb('{記録|きろく}') : '勝率を調べる'}</button><button id="mrule">ルール</button><button id="mhow">${rb(CHANGE)}</button></div><div id="mset"><div id="msnd"></div>${toggle('sruby', 'ふりがな', S.ruby)}${playing() ? toggle('smiss', '{間違|まちが}った{問題|もんだい}を{出|で}やすくする', S.miss) : ''}</div><div class="mf"><button id="mback" class="main">${rb(LEAVE)}</button><button id="magain" class="danger">${rb('{最初|さいしょ}からやり{直|なお}す')}</button></div></div>`;
   else if (k === 'again') { m.innerHTML = `<div class="box"><h2>${rb('{最初|さいしょ}からやり{直|なお}す？')}</h2><p>${rb('いまの{対戦|たいせん}は{消|き}えて、{元|もと}に{戻|もど}せません。')}</p><div class="mf"><button id="mback" class="main">${rb('{対戦|たいせん}をつづける')}</button><button id="mredo" class="danger">${rb('{最初|さいしょ}からやり{直|なお}す')}</button></div></div>`; $('mredo').onclick = () => { closeMenu(); restart(); $('play').focus({ preventScroll: true }); }; $('mback').focus(); }
+  else if (k === 'final') {                  // 遊ぶモード: 地方の勝者がそろったら、ボタンを押すまで全国決戦を始めない
+    const inn = sim.count[S.me] > 0; m.innerHTML = `<div class="box"><h2>${rb('{全国決戦|ぜんこくけっせん}')}</h2><p>${ph(inn ? `${Z.pref(S.me)}は${zoneName(zoneOf(S.me))}の{勝者|しょうしゃ}！/{次|つぎ}は、ほかの{地方|ちほう}の{勝者|しょうしゃ}と{戦|たたか}います` : '{地方|ちほう}の{勝者|しょうしゃ}がそろいました')}</p>${champs()}<div class="mf"><button id="fgo" class="main">${rb(inn ? '{全国決戦|ぜんこくけっせん}を{始|はじ}める' : '{全国決戦|ぜんこくけっせん}を{見|み}る')}</button></div></div>`;
+    $('fgo').onclick = () => { closeMenu(); start(); bannerShow(rb('{全国決戦|ぜんこくけっせん}')); play('opening'); freeze = Math.max(freeze, performance.now() + 1200); $('play').focus({ preventScroll: true }); }; $('fgo').focus(); return;
+  }
   else if (k === 'ready') {                  // 「次の対戦へ」の続き。同じ場所を続けて2回押しても始まらないように、出てすぐの「対戦開始」は効かなくする
-    const t = performance.now(); m.innerHTML = `<div class="box"><h2>${rb(P ? `${Z.pref(S.me)}で{対戦|たいせん}する` : '次の対戦')}</h2><div class="mf"><button id="rgo" class="main">${rb('{対戦開始|たいせんかいし}')}</button>${P ? `<button id="rpref">${rb('{県|けん}を{選|えら}び{直|なお}す')}</button>` : '<button id="mback">とじる</button>'}</div></div>`;
+    const t = performance.now(); m.innerHTML = `<div class="box"><h2>${rb(P ? `${Z.pref(S.me)}で{対戦|たいせん}する` : '次の対戦')}</h2>${S.league ? `<p>${rb('{地方別決戦|ちほうべつけっせん}')}</p>` : ''}<div class="mf"><button id="rgo" class="main">${rb('{対戦開始|たいせんかいし}')}</button>${P ? `<button id="rpref">${rb('{県|けん}を{選|えら}び{直|なお}す')}</button>` : '<button id="mback">とじる</button>'}</div></div>`;
     $('rgo').onclick = () => { if (performance.now() - t > 700) { closeMenu(); start(); } }; if (P) $('rpref').onclick = () => { menu('pref'); $('mmode').onclick = () => menu('ready'); }; else $('mback').onclick = () => { closeMenu(); $('play').focus({ preventScroll: true }); }; $('rgo').focus(); return;
   }
-  else { const col = palette(new Sim(M, {})), ST = ['', '', '<em>★</em>', '']; box(`<fieldset class="hard" aria-label="問題の学年と難しさ"><div class="gr"><b>${rb('{問題|もんだい}の{学年|がくねん}')}</b>${grades(g => `<label><input type="radio" name="grade" value="${g}" ${+g === S.grade ? 'checked' : ''}><span>${rb(g + '{年|ねん}')}</span></label>`)}<small id="gnote">${rb(GRADE[S.grade])}</small></div>${HARD.map((h, i) => `<label><input type="radio" name="hard" value="${i}" ${i === S.hard ? 'checked' : ''}><span><b>${rb(h[0])}</b><small>${rb(h[1])}</small></span></label>`).join('')}</fieldset><div class="prefs">${window.BattleSim.REGIONS.map((r, i) => `<div><h3>${rb(window.QUIZ.regions[i])}</h3><p>${r.prefs.map(p => `<button data-p="${p}" ${p === S.me ? 'aria-current="true"' : ''}><i class="c" style="background:${css(col[p])}"></i><span>${rb(Z.pref(p))}</span>${ST[Z.state(p)]}${clears[p] ? '<em class="cr" aria-label="クリアずみ">♛</em>' : ''}</button>`).join('')}</p></div>`).join('')}</div><div class="mf">${via ? '' : `<button id="mmode">${rb('{戻|もど}る')}</button>`}<span>${rb('★は{覚|おぼ}えた{県|けん}、♛はクリアした{県|けん}')}</span></div>`); if (!via) $('mmode').onclick = () => menu('mode'); m.querySelector('.hard').onchange = e => { if (e.target.name === 'grade') { setGrade(+e.target.value); $('gnote').innerHTML = rb(GRADE[S.grade]); } else setHard(+e.target.value); }; m.querySelector('.prefs').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.me = +b.dataset.p; save(); closeMenu(); newSeed(); setMode('play'); $('play').focus(); }; (m.querySelector('[aria-current]') || m.querySelector('.prefs button')).focus(); }
+  else { const col = palette(new Sim(M, {})), ST = ['', '', '<em>★</em>', '']; box(`<fieldset class="hard" aria-label="問題の学年と難しさ"><div class="gr"><b>${rb('{問題|もんだい}の{学年|がくねん}')}</b>${grades(g => `<label><input type="radio" name="grade" value="${g}" ${+g === S.grade ? 'checked' : ''}><span>${rb(g + '{年|ねん}')}</span></label>`)}<small id="gnote">${rb(GRADE[S.grade])}</small></div>${HARD.map((h, i) => `<label><input type="radio" name="hard" value="${i}" ${i === S.hard ? 'checked' : ''}><span><b>${rb(h[0])}</b><small>${rb(h[1])}</small></span></label>`).join('')}</fieldset><div class="prefs">${(S.league ? ZONES : window.BattleSim.REGIONS).map((r, i) => `<div><h3>${rb((S.league ? ZN : window.QUIZ.regions)[i])}</h3><p>${r.prefs.map(p => `<button data-p="${p}" ${p === S.me ? 'aria-current="true"' : ''}><i class="c" style="background:${css(col[p])}"></i><span>${rb(Z.pref(p))}</span>${ST[Z.state(p)]}${clears[p] ? '<em class="cr" aria-label="クリアずみ">♛</em>' : ''}</button>`).join('')}</p></div>`).join('')}</div><div class="mf">${via ? '' : `<button id="mmode">${rb('{戻|もど}る')}</button>`}<span>${rb('★は{覚|おぼ}えた{県|けん}、♛はクリアした{県|けん}')}</span></div>`); if (!via) $('mmode').onclick = () => menu('mode'); m.querySelector('.hard').onchange = e => { if (e.target.name === 'grade') { setGrade(+e.target.value); $('gnote').innerHTML = rb(GRADE[S.grade]); } else setHard(+e.target.value); }; m.querySelector('.prefs').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.me = +b.dataset.p; save(); closeMenu(); newSeed(); setMode('play'); $('play').focus(); }; (m.querySelector('[aria-current]') || m.querySelector('.prefs button')).focus(); }
   if ($('mback')) $('mback').onclick = exit;
 }
 $('mode').onclick = () => menu('mode');
