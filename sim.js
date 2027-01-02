@@ -28,7 +28,11 @@
 
   const GUARD = .85;                         // クイズで復活した直後の守りで、攻撃をはね返す割合
   const REVOLT_GUARD = [800, .95];           // 反乱で復活した県の守り: 続く戦闘数(3倍速で約8秒)と、攻撃をはね返す割合。土地が少ないので強めにする
-  const HOME = [12000, .6];                  // 地元の守り: どの県も、もともとの自分の土地は取られにくい。守りがなくなる戦闘数と、開始直後に攻撃をはね返す割合。ずっと続くと決着が遅くなる(強さの差がないルールでは終わらない)ので、だんだん弱める
+  // 地元の強さ: どの県も、もともとの自分の土地は取られにくく、取られても取り返しやすい。
+  // 攻撃をはね返す割合は、開始直後が HOME[0] で、少しずつ HOME[1] まで下がり、そのあとは最後まで続く。取り返す戦いでは、強さが HOME[2] 倍になる(これも最後まで)
+  // 平均の1.5倍より広い県(北海道など)は、そのぶん弱める(同じにすると、北海道の優勝が2倍に増える)
+  // 60,000戦闘を過ぎても決着しないときだけ、12,000戦闘かけてなくす(強さの差が小さいルールでは、続けると永久に終わらない)
+  const HOME = [.6, .3, 1.5], FADE = 12000, LONG = 60000, lasting = b => Math.min(1, Math.max(0, 1 - (b - LONG) / FADE));
 
   // 地方別決戦だけで使う航路。東京の島・大崎上島・上島町は、ふだんの航路だと別の地方を通らないと行けないため(どれも実際にある船の便)
   const FERRY = [['港区', 12, '大島町', 12], ['竹原市', 33, '大崎上島町', 33], ['今治市', 37, '上島町', 37]];
@@ -71,6 +75,7 @@
       this.owner = Int16Array.from(this.home);
       this.count = new Int32Array(T); for (const o of this.owner) this.count[o]++;
       this.start = Int32Array.from(this.count);
+      this.root = Float64Array.from(this.count, c => (unit === 'region' ? .5 : 1) * Math.min(1, Math.pow(1.5 * n / T / c, 1.5)));      // 地元の強さの割合。平均の1.5倍より広い県は小さくする。8地方は1つの地方が広く、そのままだと長さが2倍になるので半分
       this.peak = Int32Array.from(this.count);
       this.morale = new Float64Array(T);
       this.revived = new Uint8Array(T);
@@ -170,13 +175,16 @@
       const a = this.ea[e], b = this.eb[e], A = this.owner[a], B = this.owner[b];
       let wa = this.strength(A), wb = this.strength(B);
       if (R.surround.on) { const k = R.surround.v * 4; wa *= Math.pow(0.15 + this._held(b, A), k); wb *= Math.pow(0.15 + this._held(a, B), k); }
+      if (this.home[b] === A) wa *= this._regain(A); if (this.home[a] === B) wb *= this._regain(B);
       const x = r() * (wa + wb), aw = x < wa, W = aw ? A : B, L = aw ? B : A, cell = aw ? b : a;
-      const wall = Math.max(this.guard[L] > this.battles ? this.wall[L] : 0, this.home[cell] === L ? HOME[1] * Math.max(0, 1 - this.battles / HOME[0]) : 0);      // 復活直後の守りと、地元の守り
+      const wall = Math.max(this.guard[L] > this.battles ? this.wall[L] : 0, this.home[cell] === L ? Math.max(HOME[0] * (1 - this.battles / FADE), HOME[1] * this.root[L] * lasting(this.battles)) : 0);      // 復活直後の守りと、地元の守り
       if (wall && (aw ? x / wa : (x - wa) / wb) < wall) { ev.guard = L; return ev; }   // はね返した: 負けても取られない
       ev.from = aw ? a : b; ev.to = cell; ev.sea = this.es[e] === 1;
       this._take(cell, W, ev);
       return ev;
     }
+
+    _regain(t) { return 1 + (HOME[2] - 1) * this.root[t] * lasting(this.battles); }      // もともとの自分の土地を取り返す戦いの強さ
 
     // --- 地方別決戦 ---
     champ(z) { return this.zalive[z] === 1 ? ZONES[z].prefs.find(p => this.count[p] > 0) : -1; }   // 地方の勝者(決まるまでは -1)

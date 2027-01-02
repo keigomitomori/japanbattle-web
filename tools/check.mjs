@@ -36,11 +36,14 @@ if (!isMainThread) { for (const i of workerData) test(...CASES[i]); }
 else {
   const A = new Sim(MAP, { seed: 5 }), B = new Sim(MAP, { seed: 5 }); A.run(); B.run();
   if (A.winner !== B.winner || A.battles !== B.battles) throw new Error('同じ番号で結果が変わる');
-  // 地元の守り: 開始直後は、もともとの自分の土地が取られる戦いの半分以上をはね返す。守りがなくなったあとは、戦うたびに土地が動く
-  for (const [unit, league] of [['pref', false], ['pref', true], ['region', false]]) { let held = 0, lost = 0, late = 0, n = 0;
-    for (let s = 1; s <= 10; s++) { const S = new Sim(MAP, { seed: s, unit, league }); for (let i = 0; i < 500; i++) { const ev = S.step(); if (ev.guard !== undefined) held++; else for (const c of ev.changes) if (S.home[c[0]] === c[1]) lost++; }
-      while (S.winner < 0) { const ev = S.step(); if (S.battles > 12000 && !ev.stage) { n++; if (!ev.changes.length) late++; } } }
-    const r = held / (held + lost); if (r < .54 || r > .64 || !n || late) throw new Error(`地元の守りがおかしい(${unit} ${league}): はね返した割合${r.toFixed(2)}、守りのあとに動かなかった戦い${late}/${n}`); }
+  // 地元の強さ: もともとの自分の土地が取られる戦いを、開始直後は約6割、そのあとは最後まで約3割(広い県と8地方は少なめ)はね返す。取り返す戦いは勝ちやすい。長引いた対戦では、どちらもなくなる
+  const held = (S, to) => { let h = 0, l = 0; while (S.winner < 0 && S.battles < to) { const ev = S.step(); if (ev.guard !== undefined) h++; else if (ev.from !== undefined && S.home[ev.to] === ev.changes[0]?.[1]) l++; } return h / (h + l); };
+  for (const [unit, league, lo, hi] of [['pref', false, .2, .32], ['pref', true, .2, .32], ['region', false, .08, .17]]) { let a = 0, z = 0;
+    for (let s = 1; s <= 10; s++) { const S = new Sim(MAP, { seed: s, unit, league }); a += held(S, 500) / 10; held(S, 12000); z += held(S, 14000) / 10; }
+    if (!(a > .54 && a < .64 && z > lo && z < hi)) throw new Error(`地元の守りがおかしい(${unit} ${league}): 開始直後${a.toFixed(2)} そのあと${z.toFixed(2)}`); }
+  { const S = new Sim(MAP, { seed: 3, rules: { ...DEFAULT_RULES, ...Object.fromEntries(['size', 'morale', 'surround', 'event'].map(k => [k, { ...DEFAULT_RULES[k], on: false }])) } }), T = [...S.root.keys()];
+    if (T.some(t => S.root[t] > 1 || S.root[t] < .1) || S.root[0] > .25 || T.filter(t => S.root[t] < 1).length > 8 || T.some(t => Math.abs(S._regain(t) - 1 - .5 * S.root[t]) > 1e-9)) throw new Error('取り返しやすさの割合がおかしい');
+    held(S, 72000); if (S.winner >= 0 || held(S, 75000) !== 0 || T.some(t => S._regain(t) !== 1)) throw new Error('長引いた対戦で地元の強さがなくなっていない'); }
   console.log('地元の守り 3通り OK');
   // イベント: 値がクイズの統計と同じか。順位はいつも全国の1〜5位で、脱落した県がいてもくり上がらないか。順位どおりの強さか。終わったら元に戻るか
   const plain = s => s.replace(/\{([^|}]*)\|[^}]*\}/g, '$1'), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), ids = new Set();
@@ -58,7 +61,7 @@ else {
   // 途中保存: どこで保存しても、保存しなかったときと同じ展開で終わる。こわれた記録は受けつけない
   const full = JSON.parse(JSON.stringify(DEFAULT_RULES)); for (const k in full) full[k].on = true; let saves = 0;
   for (const league of [false, true]) for (const rules of [DEFAULT_RULES, full]) for (const at of [0, 1, 137, 5000, 12000, 18000]) for (const seed of [5, 7919]) {
-    const S = new Sim(MAP, { seed, rules, league }); for (let i = 0; i < at; i++) S.step(); if (S.winner < 0 && at > 200) { S.boost(12, S.edgesOf(12)[0]?.[1] ?? 0, 9, .3); if (!S.count[12]) S.revive(12, S.reviveSize(12), .45, 800); }
+    const S = new Sim(MAP, { seed, rules, league }); for (let i = 0; i < at; i++) S.step(); if (S.winner < 0 && at > 200) { if (S.edgesOf(12).length) S.boost(12, S.edgesOf(12)[0][1], 9, .3); if (!S.count[12]) S.revive(12, S.reviveSize(12), .45, 800); }
     const d = JSON.parse(JSON.stringify(S.dump())), R = new Sim(MAP, { seed: 1, rules, league }); if (!R.load(d)) throw new Error('保存した対戦を読めない'); S.run(); R.run(); saves++;
     if (S.winner !== R.winner || S.battles !== R.battles || JSON.stringify(S.out) !== JSON.stringify(R.out) || S.owner.join() !== R.owner.join()) throw new Error('続きの展開がちがう');
     const old = { ...d }; delete old.ev; if (!new Sim(MAP, { seed: 9, rules, league }).load(old)) throw new Error('イベントができる前の記録を読めない');
