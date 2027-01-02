@@ -26,12 +26,13 @@
   };
 
   const GUARD = .85;                         // クイズで復活した直後の守りで、攻撃をはね返す割合
-  const REVOLT_GUARD = [800, .95];           // 反乱で復活した県の守り: 続く戦闘数(3倍速で約10秒)と、攻撃をはね返す割合。土地が少ないので強めにする
+  const REVOLT_GUARD = [800, .95];           // 反乱で復活した県の守り: 続く戦闘数(3倍速で約8秒)と、攻撃をはね返す割合。土地が少ないので強めにする
+  const HOME = [12000, .6];                  // 地元の守り: どの県も、もともとの自分の土地は取られにくい。守りがなくなる戦闘数と、開始直後に攻撃をはね返す割合。ずっと続くと決着が遅くなる(強さの差がないルールでは終わらない)ので、だんだん弱める
 
   // 地方別決戦だけで使う航路。東京の島・大崎上島・上島町は、ふだんの航路だと別の地方を通らないと行けないため(どれも実際にある船の便)
   const FERRY = [['港区', 12, '大島町', 12], ['竹原市', 33, '大崎上島町', 33], ['今治市', 37, '上島町', 37]];
 
-  const GRIT = [1600, .5];                   // 劣勢の底力: 続く戦闘数(3倍速で約20秒)と、始まる広さ(はじめの半分)。ずっと続くと決着が遅くなるので、1つの県で1回だけ
+  const GRIT = [1600, .5];                   // 劣勢の底力: 続く戦闘数(3倍速で約16秒)と、始まる広さ(はじめの半分)。ずっと続くと決着が遅くなるので、1つの県で1回だけ
 
   function rng(seed) {                       // mulberry32
     let a = seed >>> 0;
@@ -142,7 +143,8 @@
       let wa = this.strength(A), wb = this.strength(B);
       if (R.surround.on) { const k = R.surround.v * 4; wa *= Math.pow(0.15 + this._held(b, A), k); wb *= Math.pow(0.15 + this._held(a, B), k); }
       const x = r() * (wa + wb), aw = x < wa, W = aw ? A : B, L = aw ? B : A, cell = aw ? b : a;
-      if (this.guard[L] > this.battles && (aw ? x / wa : (x - wa) / wb) < this.wall[L]) { ev.guard = L; return ev; }   // 守りの間は、負けてもほとんど取られない
+      const wall = Math.max(this.guard[L] > this.battles ? this.wall[L] : 0, this.home[cell] === L ? HOME[1] * Math.max(0, 1 - this.battles / HOME[0]) : 0);      // 復活直後の守りと、地元の守り
+      if (wall && (aw ? x / wa : (x - wa) / wb) < wall) { ev.guard = L; return ev; }   // はね返した: 負けても取られない
       ev.from = aw ? a : b; ev.to = cell; ev.sea = this.es[e] === 1;
       this._take(cell, W, ev);
       return ev;

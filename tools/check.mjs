@@ -36,6 +36,12 @@ if (!isMainThread) { for (const i of workerData) test(...CASES[i]); }
 else {
   const A = new Sim(MAP, { seed: 5 }), B = new Sim(MAP, { seed: 5 }); A.run(); B.run();
   if (A.winner !== B.winner || A.battles !== B.battles) throw new Error('同じ番号で結果が変わる');
+  // 地元の守り: 開始直後は、もともとの自分の土地が取られる戦いの半分以上をはね返す。守りがなくなったあとは、戦うたびに土地が動く
+  for (const [unit, league] of [['pref', false], ['pref', true], ['region', false]]) { let held = 0, lost = 0, late = 0, n = 0;
+    for (let s = 1; s <= 10; s++) { const S = new Sim(MAP, { seed: s, unit, league }); for (let i = 0; i < 500; i++) { const ev = S.step(); if (ev.guard !== undefined) held++; else for (const c of ev.changes) if (S.home[c[0]] === c[1]) lost++; }
+      while (S.winner < 0) { const ev = S.step(); if (S.battles > 12000 && !ev.stage) { n++; if (!ev.changes.length) late++; } } }
+    const r = held / (held + lost); if (r < .54 || r > .64 || !n || late) throw new Error(`地元の守りがおかしい(${unit} ${league}): はね返した割合${r.toFixed(2)}、守りのあとに動かなかった戦い${late}/${n}`); }
+  console.log('地元の守り 3通り OK');
   // 途中保存: どこで保存しても、保存しなかったときと同じ展開で終わる。こわれた記録は受けつけない
   const full = JSON.parse(JSON.stringify(DEFAULT_RULES)); for (const k in full) full[k].on = true; let saves = 0;
   for (const league of [false, true]) for (const rules of [DEFAULT_RULES, full]) for (const at of [0, 1, 137, 5000, 12000, 18000]) for (const seed of [5, 7919]) {

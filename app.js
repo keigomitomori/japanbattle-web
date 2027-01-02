@@ -208,7 +208,7 @@ const play = (k, ...a) => { if (snd && S.se) snd[k](...a); };
 function music() { if (snd) { snd.level = pre() ? 0 : sim.alive <= 2 ? 2 : sim.alive <= 10 && sim.teams.length > 10 || sim.alive <= 4 ? 1 : 0; snd.music(sim.winner >= 0 && ended ? 'win' : running ? 'war' : null); } }
 
 /* ---------- 進行 ---------- */
-const BASE = 27;                             // 1倍のときの1秒あたりの戦闘数(標準ルールで約12分)
+const BASE = 33;                             // 1倍のときの1秒あたりの戦闘数(標準ルールで約12分)
 let acc = 0, last = 0, calm = 0, freeze = 0, hits = new Set(), ended = false, epoch = 0, fast = false;
 function reset() {
   epoch++; quiz = null; cam = null; $('quiz').hidden = true; setVol(); P = playing() ? { gauge: 1, asked: 0, right: 0, rev: 0, down: false, log: [], prefs: [], keys: [] } : null; running = started = ended = fast = false; acc = calm = freeze = 0; hits = new Set(); flashes = []; dying = []; labels = new Map(); outKey = ''; clearFx();
