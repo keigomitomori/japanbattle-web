@@ -193,16 +193,17 @@ const replay = (el, ms) => { el.classList.remove('on'); void el.offsetWidth; el.
 function cardOut(o) { const c = $('card'); c.classList.remove('good'); c.innerHTML = `<div class="r">${pre() ? `${rb(ZN[zoneOf(o.team)])} ${zoneRank(o)}位` : `${o.rank}位`} <em>脱落</em></div><div class="n" style="color:${css(color[o.team])}">${full(o.team)}</div><div class="b"><i class="c" style="background:${css(color[o.by])}"></i>${name(o.by)}が${o.why === 'capital' ? '県庁を攻略' : o.why === 'judge' ? '領土数で勝利' : '撃破'}</div>`; clearTimeout(cardT); cardT = replay(c, 2600); }
 function cardBack(t, why = Z.ruby('{反乱|はんらん}で{復活|ふっかつ}。しばらく{攻|せ}められにくい')) { const c = $('card'); c.classList.add('good'); c.innerHTML = `<div class="r"><em>復活</em></div><div class="n" style="color:${css(color[t])}">${name(t)}</div><div class="b"><span>${why}</span></div>`; clearTimeout(cardT); cardT = replay(c, 2600); }
 function bannerShow(t, v = '') { $('banner').innerHTML = `<div class="t">${t}</div>${v ? `<div class="v">${v}</div>` : ''}`; clearTimeout(banT); banT = replay($('banner'), 3400); }
-/* 社会にちなんだイベント: 始まりは題名・どんな県が強くなるか・上位5県の順位を大きく見せて少し止める。そのあとは小さくして、終わるまで出しておく */
-const EVS = new Map(window.BattleEvents.map(e => [e.id, e])); let evKey = '', evT;
-const amount = (v, u) => v === undefined ? '' : `${v >= 100 ? Math.round(v).toLocaleString('ja-JP') : v >= 1 ? +v.toFixed(1) : +v.toPrecision(1)}${u}`;
+/* 社会にちなんだイベント: 始まりは題名・どんな県が強くなるか・上位5県の順位を大きく見せ、「OK」を押すまで対戦を止める(evWait)。そのあとは小さくして、終わるまで出しておく */
+const EVS = new Map(window.BattleEvents.map(e => [e.id, e])); let evKey = '', evWait = false;
+const holding = on => { evWait = on; $('panel').inert = on || menuOpen; document.body.classList.toggle('evwait', on); $('event').classList.toggle('new', on); };      // 止めている間は、後ろを暗くして押せなくし、押すところを「OK」だけにする
+const amount = (v, u, fine) => v === undefined ? '' : fine ? Math.round(v * 1e4).toLocaleString('ja-JP') + (u[0] === '億' ? '万' : '') + u.slice(1) : `${v >= 100 ? Math.round(v).toLocaleString('ja-JP') : +v.toPrecision(3)}${u}`;      // 上から3けた。fine は、万や億を使わない書き方(3.22万t → 32,200t)
 function eventPanel() {
   const E = sim.event, on = !!E && S.speed <= 10 && !fast && !waiting() && sim.winner < 0, k = on ? [E.id, E.end, myTeam(), ...E.tops.map(([t]) => sim.count[t] > 0)].join() : '', el = $('event');
-  if (k === evKey) return; evKey = k; dirty = true; el.hidden = !on; if (!on) { el.classList.remove('new'); return; } const e = EVS.get(E.id);
-  el.innerHTML = `<div class="t">${rb(e.t)}</div><p>${ph(e.d)}</p><ol>${E.tops.map(([t, r, n, v]) => `<li class="${t === myTeam() ? 'me' : ''}${sim.count[t] ? '' : ' gone'}"><span>${r}位</span><i class="c" style="background:${css(color[t])}"></i><b>${full(t)}</b><em>${amount(v, e.u)}</em>${n === r ? '' : `<small>${rb(`{全国|ぜんこく}${n}{位|い}`)}</small>`}</li>`).join('')}</ol><div class="tm"><u></u></div>`;      // 1位の県が脱落したあとも正しく覚えられるように、全国の順位がちがうときは書きそえる
+  if (k === evKey) return; evKey = k; dirty = true; el.hidden = !on; if (!on) return holding(false); const e = EVS.get(E.id), fine = /^[万億]/.test(e.u) && E.tops.some(x => x[3] < 1);      // 1万に届かない県があるときは、全部の県を小さい単位でそろえる(9,560t が 3.22万t より多く見えないように)
+  el.innerHTML = `<div class="t">${rb(e.t)}</div><p>${ph(e.d)}</p><ol>${E.tops.map(([t, r, n, v]) => `<li class="${t === myTeam() ? 'me' : ''}${sim.count[t] ? '' : ' gone'}"><span>${r}位</span><i class="c" style="background:${css(color[t])}"></i><b>${full(t)}</b><em>${amount(v, e.u, fine)}</em>${n === r ? '' : `<small>${rb(`{全国|ぜんこく}${n}{位|い}`)}</small>`}</li>`).join('')}</ol><button id="evok" class="main">OK</button><div class="tm"><u></u></div>`; $('evok').onclick = () => { holding(false); keep(); $('play').focus({ preventScroll: true }); };      // 1位の県が脱落したあとも正しく覚えられるように、全国の順位がちがうときは書きそえる
 }
 function eventShow() {
-  evKey = ''; eventPanel(); if (!evKey) return; const ms = S.speed <= 3 ? 3200 : 1500, el = $('event'); clearTimeout(banT); $('banner').classList.remove('on'); clearTimeout(evT); el.classList.add('new'); evT = setTimeout(() => el.classList.remove('new'), ms); freeze = Math.max(freeze, performance.now() + ms); play('chime');
+  evKey = ''; eventPanel(); if (!evKey) return; clearTimeout(banT); $('banner').classList.remove('on'); holding(true); keep(); play('chime'); $('evok').focus({ preventScroll: true });
 }
 const champs = () => `<ul class="champs">${ZONES.map((_, z) => { const t = sim.champ(z); return `<li${P && t === S.me ? ' class="me"' : ''}><small>${rb(ZN[z])}</small><b><i class="c" style="background:${css(color[t])}"></i>${full(t)}</b></li>`; }).join('')}</ul>`;
 function zoneShow(z) {                       // 地方の勝者が決まった
@@ -214,7 +215,7 @@ function finalShow() {                       // 全部の地方の勝者がそ�
 }
 function cover(html, win) { const c = $('cover'); c.innerHTML = html; c.classList.toggle('win', !!win); replay(c); }
 const hideCover = () => $('cover').classList.remove('on', 'win');
-const clearFx = () => { clearTimeout(cardT); clearTimeout(banT); $('card').classList.remove('on'); $('banner').classList.remove('on'); clearTimeout(evT); $('event').classList.remove('new'); hideCover(); };
+const clearFx = () => { clearTimeout(cardT); clearTimeout(banT); $('card').classList.remove('on'); $('banner').classList.remove('on'); holding(false); hideCover(); };
 
 /* ---------- 音 ---------- */
 let snd = null;
@@ -254,7 +255,7 @@ function resume() {                          // 保存した対戦の続き
   const num = (v, a, b) => clamp(Number.isFinite(v) ? v : 0, a, b), list = (a, f) => Array.isArray(a) ? a.filter(f) : [], q = d.P; save();
   Object.assign(P, { gauge: num(q.gauge, 0, 3), asked: num(q.asked, 0, 1e6), right: num(q.right, 0, 1e6), rev: num(q.rev, 0, LIVES), log: list(q.log, l => M.cells[l?.c]), prefs: list(q.prefs, p => M.prefs[p]), keys: list(q.keys, k => Z.byKey.has(k)) });
   P.down = !sim.count[S.me] && P.rev < LIVES; calm = num(d.calm, 0, 1e6); hits = new Set(list(d.hits, Number.isFinite)); started = true; stale = borderDirty = dirty = true; labels = new Map(); outKey = meKey = ''; placeLabels(); panel(); fitRank();
-  audio(); if (sim.winner >= 0) finish(); else start(); return true;
+  audio(); if (sim.winner >= 0) finish(); else { start(); if (sim.event && sim.event.end - sim.battles === EVENT.last) eventShow(); } return true;      // イベントの「OK」を押す前に閉じていたら、もう一度見せる
 }
 addEventListener('pagehide', keep); addEventListener('visibilitychange', () => { if (document.hidden) keep(); });
 const newSeed = () => { $('seed').value = 1 + Math.floor(Math.random() * 999999); };
@@ -293,13 +294,13 @@ function finish() {                          // 一瞬の静けさ → 優勝
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000 || 0); last = now;
   if (cam) flying(now);
-  if (P?.down && running && !quiz && !menuOpen && now >= freeze) { P.down = false; askRevive(); }
+  if (P?.down && running && !quiz && !menuOpen && !evWait && now >= freeze) { P.down = false; askRevive(); }
   if (fast && sim.winner < 0) { const e = performance.now(); let ev; while (performance.now() - e < 14 && sim.winner < 0) ev = sim.step(); stale = true; borderDirty = true; if (sim.winner >= 0) { finish(); } }
-  else if (running && !quiz && !menuOpen && sim.winner < 0 && now >= freeze) {
+  else if (running && !quiz && !menuOpen && !evWait && sim.winner < 0 && now >= freeze) {
     calm += dt * S.speed; const boost = 1 + Math.max(0, (calm - 75) / 25) ** 2;      // 膠着が続いたら少しずつ加速する
     acc = Math.min(acc + dt * BASE * (waiting() ? Math.max(S.speed, 3) * 6 : S.speed) * boost, 40000);      // ほかの地方を待つ間は早送り
     const e = performance.now();
-    while (acc >= 1 && sim.winner < 0) { acc--; const ev = sim.step(); if (!ev) break; if (P) track(ev); handle(ev, now, false); if (now < freeze) { acc = 0; break; } if (performance.now() - e > 12) { acc = Math.min(acc, 1); break; } }
+    while (acc >= 1 && sim.winner < 0) { acc--; const ev = sim.step(); if (!ev) break; if (P) track(ev); handle(ev, now, false); if (now < freeze || evWait) { acc = 0; break; } if (performance.now() - e > 12) { acc = Math.min(acc, 1); break; } }
   }
   if (running && P && now - kept > 3000) keep();
   if (evKey && sim.event) $('event').lastElementChild.firstElementChild.style.transform = `scaleX(${clamp((sim.event.end - sim.battles) / EVENT.last, 0, 1)})`;      // イベントの残り時間
@@ -318,7 +319,7 @@ $('speed').insertAdjacentHTML('beforeend', [1, 3, 10, 50].map(v => `<label><inpu
 $('speed').onchange = e => { S.speed = +e.target.value; save(); };
 for (const k of ['bgm', 'se']) { $(k).checked = S[k]; $(k).onchange = e => { S[k] = e.target.checked; setVol(); save(); }; }
 $('vol').value = S.vol; $('vol').oninput = e => { S.vol = +e.target.value; setVol(); save(); };
-addEventListener('keydown', e => { if (e.code === 'Space' && !quiz && !menuOpen && !/INPUT|SELECT|BUTTON|A/.test(e.target.tagName)) { e.preventDefault(); $('play').click(); } });
+addEventListener('keydown', e => { if (e.code === 'Space' && !quiz && !menuOpen && !/INPUT|SELECT|BUTTON|A/.test(e.target.tagName)) { e.preventDefault(); $(evWait ? 'evok' : 'play').click(); } });
 
 // 文の「/」は改行してよい切れ目。言葉の途中で折れないように、切れ目ごとに1かたまりにする
 const ph = s => s.split('/').map(x => `<i>${rb(x)}</i>`).join('');
@@ -498,7 +499,7 @@ function stow() {
   const m = $('menu'); if (m.contains($('sound'))) { $('more').before($('sound')); $('panel').append($('src')); }
   for (const k of ['log', 'rule', 'odds']) if (m.contains($(k))) { $(k).hidden = true; $('pages').append($(k)); }
 }
-const behind = on => { $('stage').inert = $('panel').inert = on; };      // メニューの間は、後ろのボタンに指もキーも届かないようにする
+const behind = on => { $('stage').inert = on; $('panel').inert = on || evWait; };      // メニューの間は、後ろのボタンに指もキーも届かないようにする
 function closeMenu() { stow(); menuOpen = false; document.body.classList.remove('top'); $('menu').hidden = true; behind(false); }
 const exit = () => { closeMenu(); ($('cover').classList.contains('win') ? $('w1') : $('more')).focus({ preventScroll: true }); };
 const toggle = (id, t, on) => `<div class="row"><label for="${id}">${rb(t)}</label><input type="checkbox" role="switch" class="sw" id="${id}" ${on ? 'checked' : ''}></div>`;      // メニューのON/OFF

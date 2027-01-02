@@ -35,7 +35,7 @@
 
   // 社会にちなんだイベント(一覧は events.js): 最初に起きる戦闘数(3倍速で約25秒)、続く長さ(約24秒)、次までの間(約16秒)、強くなる県の数、順位ごとの強さの割合。
   // 強さは、残っている県の中の順位で決まる(1位がいちばん強く、5位がいちばん弱い)。起きたときの5県は、終わるまで変えない
-  const EVENTS = root.BattleEvents || [], EVENT = { first: 2500, last: 2400, gap: 1600, top: 5, power: [1, .87, .74, .62, .5] };
+  const EVENTS = root.BattleEvents || [], EVENT = { first: 2500, last: 2400, gap: 1600, top: 5, power: [1.3, .87, .74, .62, .5] };      // power: 1位〜5位の強さ。ルールの「強くなる大きさ」(標準1.3)をかけて e の何乗かにする(1位は約5.4倍、5位は約1.9倍)
   const orders = new Map();
   function orderOf(def, region) {            // 全国の順位: [[県(8地方のときは地方)の番号, 全国の順位, 値], …]。8地方では、全県の値があるものだけ
     const key = def.id + (region ? '/' : ''); if (orders.has(key)) return orders.get(key); let L = null;
@@ -124,7 +124,7 @@
     _calm() { this.event = null; this.lift.fill(0); this.next = this.battles + EVENT.gap; }
     topsOf(def) {                            // 残っている県の中の上位5県まで: [[県, 残りの中の順位, 全国の順位, 値], …]。順位が決められないときは null
       const o = orderOf(def, this.unit === 'region'); if (!o) return null;
-      const live = o.filter(x => this.count[x[0]] > 0), n = Math.min(EVENT.top, this.alive); if (!def.v && live.length < n) return null;      // 上位しか分からない統計では、残りの県に足りない分の順位が分からない
+      const live = o.filter(x => this.count[x[0]] > 0), n = Math.min(EVENT.top, this.alive); if (!def.v && live.length < n && (!def.vague || def.vague.some(p => this.count[p] > 0))) return null;      // 上位しか分からない統計では、足りない分の順位が分からない。順位のあいまいな県(vague)が全部脱落していれば、残りは0の県だけなので分かる
       let k = Math.min(n, live.length); if (live[k] && live[k][1] === live[k - 1][1]) while (k && live[k - 1][1] === live[n][1]) k--;      // 5位と6位が同じ順位なら、その同じ順位の県は入れない
       if (k < Math.min(3, this.alive) || live[0][1] === live[k - 1][1]) return null; const t = live.slice(0, k);
       return t.map(x => [x[0], t.findIndex(y => y[1] === x[1]) + 1, x[1], ...x.slice(2)]);
