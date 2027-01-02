@@ -156,7 +156,7 @@ function draw(now) {
 /* ---------- 右側の表示 ---------- */
 let rows = [], RH = 26, RN = 10; const full = t => playing() ? Z.ruby(Z.pref(t)) : esc(sim.teams[t].name);
 const myTeam = () => playing() ? S.me : -1;
-const MORALE = ['{低|ひく}い', 'ふつう', '{高|たか}い', 'とても{高|たか}い'], mood = t => sim.rules.morale.on ? [-.4, .4, 1.2].filter(v => sim.morale[t] >= v).length : -1;      // 士気の4段階。高いほど戦いに強い。-1 は士気のルールがOFF
+const MORALE = ['{低|ひく}い', 'ふつう', '{高|たか}い', 'とても{高|たか}い'], mood = t => sim.rules.morale.on ? [-1, .4, 1.6].filter(v => sim.morale[t] >= v).length : -1;      // 士気の4段階。高いほど戦いに強い。-1 は士気のルールがOFF。両端の段が長く続かないように、境目を広めにとる(両端は合わせて時間の約17%)
 function buildRank() {
   const h = innerHeight; RH = Math.max(playing() && mark ? (CSS.supports('font', '-apple-system-body') ? 28 : 26) : 0, h < 720 ? 20 : h < 860 ? 23 : 27); const N = Math.min(RN, sim.teams.length);
   $('rank').style.height = N * RH + 'px';
