@@ -80,10 +80,14 @@ section{flex:1;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#36536b tran
 h2{margin:10px 0 4px;font-size:14px;font-weight:400;color:var(--sub)}
 h2.red{color:#ff7a7a;font-weight:700}
 #rank{position:relative;flex:none;overflow:hidden;transition:height .35s}
-.rk{position:absolute;left:0;right:0;top:0;display:grid;grid-template-columns:26px 16px 96px 1fr;gap:9px;align-items:center;font:16px/1 var(--disp);transition:transform .35s,opacity .25s}
+.slim{display:none}
+/* 順位の列: 順位・色・県名・士気・領土。--num は数字の幅 */
+#war{--rk:26px 16px 96px 38px 1fr;--rg:9px;--num:46px}#rankh.cols{display:grid;grid-template-columns:var(--rk);gap:0 var(--rg);align-items:end;white-space:nowrap}#rankh.cols>span:first-child{grid-column:1/4}.nomo #rankh.cols>span:nth-child(2),.nomo .rk .mo{display:none}.nomo #rankh.cols>span:last-child,.nomo .rk .bar{grid-column:4/6}
+.mo[hidden]{display:none!important}.mo{--mc:#8fd694;display:flex;gap:2px}.mo i{flex:1;height:11px;box-sizing:border-box;background:#04101b;border:1px solid #58778f;border-radius:2px}.mo i.on{background:var(--mc);border-color:var(--mc)}.mo[data-lv="0"]{--mc:#ff8a4c}.mo[data-lv="1"]{--mc:#c8d4dd}
+.rk{position:absolute;left:0;right:0;top:0;display:grid;grid-template-columns:var(--rk);gap:var(--rg);align-items:center;font:16px/1 var(--disp);transition:transform .35s,opacity .25s}
 .rk>span:first-child{text-align:right;color:var(--sub);font-size:14px}
 .rk .bar{display:flex;align-items:center;gap:8px;font-size:15px}
-.rk .bar u{display:block;height:11px;border-radius:2px;text-decoration:none;transition:width .25s;min-width:2px}
+.rk .bar u{display:block;flex:none;height:11px;border-radius:2px;text-decoration:none;transition:width .25s;min-width:2px}
 #outs{list-style:none;margin:0;padding:0;overflow-y:auto;flex:1;min-height:60px;scrollbar-width:thin;scrollbar-color:#36536b transparent}
 #outs li{display:grid;grid-template-columns:48px 16px 100px 1fr;gap:9px;align-items:center;padding:4px 0;font:15px/1.3 var(--disp)}
 #outs li small{font:13px/1.3 "Hiragino Sans","Yu Gothic UI",sans-serif;color:var(--sub)}
@@ -94,7 +98,7 @@ h2.red{color:#ff7a7a;font-weight:700}
 #presets b{font:400 20px/1.7 var(--big)}#presets span{font-size:13px;line-height:1.8;color:#c8d4dd}
 #presets button[aria-pressed=true]{border-color:var(--on);background:var(--sel)}#presets [aria-pressed=true] span{color:#fff}
 /* 長いふりがなで漢字の間があかないように、ふりがなを細くして中央にそろえる。「自動で見る」のほうは大人向けなので、ほかと同じくふりがななし */
-#rl ruby{ruby-align:center}#rl rt{font-size:.45em;letter-spacing:-.04em}#presets b rt{font-size:.4em}body:not(.play) #rl rt{display:none}#rl i{display:inline-block;font-style:normal}
+#rl ruby{ruby-align:center}#rl rt{font-size:.45em;letter-spacing:-.04em}#presets b rt{font-size:.4em}body:not(.play,.top) #rl rt{display:none}#rl i{display:inline-block;font-style:normal}
 #rules{display:contents}#rgrid{display:grid;gap:8px}
 .ru,#cfg{padding:8px 14px 10px;border-radius:6px;background:#0d2437}
 .ru{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto 1fr auto;gap:2px 12px;align-items:center}
@@ -128,12 +132,12 @@ summary{cursor:pointer;padding:4px 0}details[open]{max-height:min(150px,24dvh);o
 
 /* 県を選んで遊ぶモード */
 rt{font-size:.5em;font-weight:400;letter-spacing:0}.noruby rt{display:none}
-.play #skip,.play .auto,.play .ru:has(#r-sea),.play #speed label:last-child{display:none}
+.play #skip,:is(.play,.top) :is(.auto,.ru:has(#r-sea)),.play #speed label:last-child{display:none}
 .play .rk ruby,.play #outs ruby{line-height:1;ruby-position:over}.play .rk rt,.play #outs rt{font-size:8px;line-height:1}
 .play #card .n{line-height:1.7}.play #card .b{line-height:1.7}
 #me{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;align-items:center;padding:12px 14px;background:#0d2437;border-radius:6px}
 #me .who{display:flex;align-items:center;gap:8px;font-size:14px}#mename{font:24px/1.3 var(--big)}#mestat{color:var(--sub)}
-#gauge{display:flex;gap:5px}#gauge i{flex:1;height:18px;background:#04101b;border:1px solid #3d5c75;border-radius:3px;overflow:hidden}#gauge u{display:block;height:100%;width:0;background:#7f95a6}#gauge .full u{background:var(--gold)}#me.hot #gauge i:not(.full) u{background:#ff8a4c}#morale{grid-column:1/-1;display:flex;align-items:center;gap:10px;font-size:14px;line-height:24px}#morale[hidden]{display:none}#mlabel{color:var(--sub)}#morale .bar{display:flex;gap:3px;flex:0 1 150px}#morale .bar i{flex:1;height:10px;background:#04101b;border:1px solid #3d5c75;border-radius:2px}#morale .bar i.on{background:#8fd694;border-color:#8fd694}#morale[data-lv="0"] .bar i.on,#morale[data-lv="1"] .bar i.on{background:#ff8a4c;border-color:#ff8a4c}#morale[data-lv="2"] .bar i.on{background:#c8d4dd;border-color:#c8d4dd}#mword{white-space:nowrap}
+#gauge{display:flex;gap:5px}#gauge i{flex:1;height:18px;background:#04101b;border:1px solid #3d5c75;border-radius:3px;overflow:hidden}#gauge u{display:block;height:100%;width:0;background:#7f95a6}#gauge .full u{background:var(--gold)}#me.hot #gauge i:not(.full) u{background:#ff8a4c}#morale{grid-column:1/-1;display:flex;align-items:center;gap:10px;font-size:14px;line-height:24px}#morale[hidden]{display:none}#mlabel{color:var(--sub)}#mgauge{flex:0 1 120px;gap:3px}#mword{white-space:nowrap}
 #pinch{grid-column:1/-1;min-height:24px;line-height:24px;font-size:14px;font-weight:700;color:#ffab7d;text-align:right}#me.safe{box-shadow:inset 0 0 0 2px #4dd8ff}#me.safe #pinch{color:#a5ecff;background:linear-gradient(#4dd8ff,#4dd8ff) right bottom/var(--safe) 3px no-repeat;padding-bottom:4px}
 #ask{grid-column:1/-1;min-height:54px;font-size:18px;white-space:normal}#ask:disabled{background:#1b3346;color:#c8d4dd;border-color:#36536b;opacity:1}
 #lv{grid-column:1/-1;flex-wrap:wrap}#lv .lg{line-height:1.8}#lv label>span{line-height:1.8;padding:5px 11px 4px}
@@ -213,7 +217,7 @@ rt{font-size:.5em;font-weight:400;letter-spacing:0}.noruby rt{display:none}
   /* 太平洋の上の順位。地図の右端から28%、上から3割より下には、日本全体を映したとき陸がない */
   #war{position:absolute;z-index:1;right:10px;bottom:calc(100% + 76px);width:28vw;height:calc(var(--h)/2 + var(--m)*.2 - 84px);box-sizing:border-box;padding:4px 8px;border-radius:6px;pointer-events:none;text-shadow:0 1px 3px #000,0 0 6px #0a1d2e}
   #left strong{font-size:44px}#war h2{font-size:clamp(12px,1.6vw,14px);white-space:nowrap}
-  #war .rk{grid-template-columns:20px 14px 66px 1fr;gap:6px}#war .rk .bar{gap:6px}
+  #war{--rk:20px 14px 66px 42px 1fr;--rg:7px;--num:42px}#war .rk .bar{gap:6px}
   #outs{pointer-events:auto}#war #outs li:not(.none){grid-template-columns:40px 14px 1fr;gap:6px}#war #outs small{display:none}
   /* 拡大すると下に陸が来るので、板をしき、残りの数と上位(と自分)だけに縮める */
   body:has(#zfit:not([hidden])) #war{height:172px;background:#050e18d0}body:has(#zfit:not([hidden])) #war :is(h2,#outs){display:none}
@@ -255,9 +259,9 @@ body:not(.play) #controls{grid-template-columns:repeat(3,minmax(0,1fr))}body:not
 .page .box>:is(section,.mbody){flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 18px max(14px,var(--sb))}.page .mbody .mf:not(:has(>:not([hidden]))){display:none}
 @media(min-width:700px) and (max-aspect-ratio:1/1) and (max-height:1000px),(min-width:821px) and (min-aspect-ratio:1/1) and (max-height:720px){#menu.page{padding:8px 16px}.mbar{padding:2px 12px}.page .box>:is(section,.mbody){padding-top:8px;padding-bottom:max(8px,var(--sb))}}
 /* 「自動で見る」のルールは項目が1つ多いので、カードを画面の端近くまで広げる */
-@media(min-width:700px) and (max-aspect-ratio:1/1),(min-width:821px) and (min-aspect-ratio:1/1){body:not(.play) #menu.rule{padding:6px 10px}body:not(.play) .rule .mbar{padding:1px 12px}body:not(.play) #menu.rule .mbar button{min-height:46px}body:not(.play) .page #rule{padding:6px 14px max(6px,var(--sb))}}
+@media(min-width:700px) and (max-aspect-ratio:1/1),(min-width:821px) and (min-aspect-ratio:1/1){body:not(.play,.top) #menu.rule{padding:6px 10px}body:not(.play,.top) .rule .mbar{padding:1px 12px}body:not(.play,.top) #menu.rule .mbar button{min-height:46px}body:not(.play,.top) .page #rule{padding:6px 14px max(6px,var(--sb))}}
 @media(pointer:coarse){.page #cfg button{min-height:44px}}
-@media(min-width:700px) and (max-width:760px) and (max-aspect-ratio:1/1) and (min-height:1001px){body:not(.play) .page :is(.ru .sl label>span,#cfg select,#cfg input,#cfg button){min-height:46px}}
+@media(min-width:700px) and (max-width:760px) and (max-aspect-ratio:1/1) and (min-height:1001px){body:not(.play,.top) .page :is(.ru .sl label>span,#cfg select,#cfg input,#cfg button){min-height:46px}}
 @media(min-width:821px) and (min-aspect-ratio:1/1) and (max-height:720px){#menu.pref .mbar button{min-height:46px}.pref .mbar h2{font-size:20px}.page.pref .gr{margin-top:-2px}.page.pref .box>.mbody{padding-bottom:max(2px,var(--sb))}}
 @media(min-width:700px) and (max-aspect-ratio:1/1){.page.pref .hard label>span{padding-left:10px;padding-right:8px}.page.pref .hard label>span small{letter-spacing:-.03em}}
 @media(max-width:699px),(max-width:820px) and (min-aspect-ratio:1/1){#menu.card{padding:8px}#menu.card:not(.page) .box{padding:10px 14px 18px}.mbar{gap:6px;padding:6px 8px}.mbar button{width:112px;font-size:14px!important}.mbar h2{font-size:18px}.page.pref .mbar h2,.page.mode .mbar h2{font-size:15px}.page .box>:is(section,.mbody){padding:10px 12px 16px}}
@@ -298,7 +302,7 @@ body:not(.play) #controls{grid-template-columns:repeat(3,minmax(0,1fr))}body:not
 }
 @media(min-width:700px) and (max-aspect-ratio:1/1) and (max-height:1000px){
   #menu{padding-top:8px;padding-bottom:8px}#menu .prefs button{min-height:44px}#menu.pref .hard{margin-bottom:4px}#menu.pref .mf{margin-top:4px}
-  body:not(.play) .page :is(.ru .sl label>span,#cfg select,#cfg input,#cfg button){min-height:51px}body:not(.play) .page #rl :is(.ru,#cfg){padding-top:2px;padding-bottom:2px}body:not(.play) .page #rl #cfg .row{margin:9px 0}body:not(.play) .page .ru>label::after{height:52px}
+  body:not(.play,.top) .page :is(.ru .sl label>span,#cfg select,#cfg input,#cfg button){min-height:51px}body:not(.play,.top) .page #rl :is(.ru,#cfg){padding-top:2px;padding-bottom:2px}body:not(.play,.top) .page #rl #cfg .row{margin:9px 0}body:not(.play,.top) .page .ru>label::after{height:52px}
   #quiz{max-height:82dvh}
 }
 @media(min-width:700px) and (max-width:800px) and (max-aspect-ratio:1/1){.page .cols{column-gap:16px}}
@@ -317,7 +321,7 @@ body:not(.play) #controls{grid-template-columns:repeat(3,minmax(0,1fr))}body:not
   .page #presets{grid-template-columns:repeat(5,1fr)}.page #presets button{padding:4px 12px 8px}.page #presets b{font-size:21px}.page #presets span{font-size:14px;line-height:1.7}
   .page #rgrid{grid-template-columns:repeat(4,1fr)}.play .page #rgrid{grid-template-columns:repeat(3,1fr)}.page .ru,.page #cfg{padding:6px 14px}.page .ru>label{font-size:18px}.page .ru p{font-size:15px;line-height:1.75}
 }
-body:not(.play) .page #rl :is(#presets span,.ru p){line-height:1.55}body:not(.play) .page #rl :is(#presets b,.ru>label){line-height:1.5}
+body:not(.play,.top) .page #rl :is(#presets span,.ru p){line-height:1.55}body:not(.play,.top) .page #rl :is(#presets b,.ru>label){line-height:1.5}
 /* 小さめのタブレットと、Safari のタブの列で低くなった縦画面: 文字と余白を少し詰めて、1画面に収める。それでも足りない分は app.js の fitRule が縮める */
 @media(min-width:700px) and (max-aspect-ratio:1/1) and (max-width:760px),(min-width:700px) and (max-aspect-ratio:1/1) and (max-height:1085px){
   .page #rl,.page #rgrid,.page #presets{gap:8px}.page #presets button{padding:3px 12px 6px}.page #presets b{font-size:21px;line-height:1.6}.page #presets span{font-size:14px;line-height:1.65}
@@ -380,3 +384,9 @@ body:not(.play) :is(#controls,#zoom,#cover,#card) rt{display:none}
 #me.wait #pinch{color:var(--gold)}#card .r:has(ruby){align-items:baseline}body:not(.play) #banner rt{display:none}:is(#banner,#cover,.fm,.champs,#menu.final,#pinch) ruby{ruby-align:center}#mcont i{font-style:normal;display:inline-block}
 @media(min-width:700px) and (max-aspect-ratio:1/1){#war .zn{grid-template-columns:84px 14px 1fr auto;gap:6px;font-size:15px;line-height:1.55}#war .zn span,#war .zn small{font-size:12px}#war #outs.norank li:not(.none){grid-template-columns:14px 1fr}}
 @media(max-width:699px){.fm label>span{font-size:17px;min-height:52px}.fm p{font-size:15px}.champs{gap:6px}.champs li{width:31%;min-width:98px}.champs small{font-size:12px}.champs b{font-size:18px;gap:5px}}
+/* 縦向きのタブレットは順位の幅がせまいので、領土は棒を出さずに数だけにし、士気のゲージを大きく見せる */
+@media(min-width:700px) and (max-width:999px) and (max-aspect-ratio:1/1){#war{--rk:20px 14px 66px minmax(26px,42px) minmax(40px,1fr);--rg:5px}.slim{display:inline}.wide{display:none}#war .rk .bar{justify-content:end}#war .rk u{display:none}#war #rankh.cols>span:last-child{text-align:right}}
+/* 最初の画面(つづきから・はじめから・ルール設定) */
+.three{display:grid;grid-auto-rows:1fr;gap:16px;width:min(520px,100%);margin:0 auto}.three button{display:grid;align-content:center;justify-items:center;gap:0;min-height:124px;padding:10px 16px 14px;border-width:2px;white-space:normal}.three b{font:400 clamp(26px,3.4vw,36px)/1.6 var(--big)}.three span{font-size:16px;line-height:1.9;font-weight:400}.three ruby{ruby-align:center}.three #mcont{margin:0;padding:10px 16px 14px;gap:0}.three button:disabled{opacity:1;background:#081826;border-color:#24394b;color:#8ba1b2}
+@media(max-height:720px){.three{gap:12px}.three button{min-height:108px}}
+#menu.mode .mf button{width:148px;min-height:52px;padding:0 4px}
