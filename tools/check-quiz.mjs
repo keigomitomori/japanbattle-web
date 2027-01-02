@@ -5,11 +5,12 @@ const PART = +(process.argv.find(a => a.startsWith('--part=')) || '').slice(7);
 if (!PART) { const R = await Promise.all([1, 2, 3].map(k => new Promise(ok => { let t = ''; const c = spawn(process.execPath, [fileURLToPath(import.meta.url), '--part=' + k, ...process.argv.slice(2)]); for (const o of [c.stdout, c.stderr]) o.on('data', d => t += d); c.on('close', code => ok([t, code])); }))); for (const [t] of R) process.stdout.write(t); process.exit(R.some(x => x[1]) ? 1 : 0); }
 const dir = new URL('..', import.meta.url), store = {}, g = { window: {}, Math, JSON, Date, localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } } }; g.self = g.window; g.window.localStorage = g.localStorage; vm.createContext(g);
 for (const f of ['map-data.js', 'sim.js', 'quiz-data.js', 'quiz-more.js', 'quiz-prod.js', 'quiz-clim.js', 'quiz-plus.js', 'quiz-stat.js', 'quiz.js']) vm.runInContext(fs.readFileSync(new URL(f, dir), 'utf8'), g);
-const Z = g.window.BattleQuiz, M = g.window.MAP, bare = s => s.replace(/\{[^|{}]+\|[ぁ-んァ-ヶー]+\}/g, ''), bad = []; let n = 0;
+const Z = g.window.BattleQuiz, M = g.window.MAP, bare = s => s.replace(/\{[^|{}]+\|[ぁ-んァ-ヶー]+\}/g, ''), sound = s => s.replace(/\{[^|{}]+\|([^{}]+)\}/g, '$1').replace(/（.*?）/g, ''), twin = T => new Set(T.map(sound)).size !== T.length, bad = []; let n = 0;
 const ALL = [...Z.items.flat(), ...Z.more];
 if (PART === 1) for (const it of ALL) for (let k = 0; k < 60; k++) {
   const q = Z.make(it), T = q.opts.map(o => o.t); n++;
   if (q.mode === 'choice' && (T.length !== 4 || new Set(T).size !== 4 || T.some(t => !t) || q.opts.filter(o => o.ok).length !== 1)) bad.push(it.key + ' 選択肢 ' + T);
+  if (q.mode === 'choice' && twin(T)) bad.push(it.key + ' 読みが同じ選択肢 ' + T);
   for (const s of [q.q, q.exp, ...T, ...q.opts.map(o => o.note || ''), ...(q.table || []), ...(q.hints || [])]) if (s === undefined || /[{}|一-龠々]|undefined/.test(bare(s))) bad.push(it.key + ' よみがな ' + s);
   if (it.p >= 0 && q.hide && Z.plain(q.q).includes(M.prefs[it.p]) && q.mode !== 'map') bad.push(it.key + ' 答えが問題文に出ている');
 }
@@ -33,7 +34,7 @@ if (PART === 2) { let N = 0; for (const grade of [4, 5, 6]) for (const hard of [
 if (PART === 1) { const c = {}, tell = new Map(), key = s => Z.plain(s).replace(/[「」『』（）]/g, ''); for (const it of Z.items.flat()) { const F = Z.forms(it), x = Z.subject(it); if (F[0] || new Set(F).size !== F.length) bad.push('聞き方 ' + it.key + F);
     for (const f of F.slice(1)) { c[f] = (c[f] || 0) + 1; for (let k = 0; k < 30; k++) { const q = Z.make(it, f), T = q.opts.map(o => Z.plain(o.t)), ans = Z.plain(x.n), Q = Z.plain(q.q); n++;
       if (q.key !== it.key || q.form !== f || q.fig || q.table || q.hints) bad.push('聞き方の形 ' + it.key);
-      if (f === 2 ? T.length || !q.ans.includes(it.p) || q.mode !== 'map' : T.length !== 4 || new Set(T).size !== 4 || q.opts.filter(o => o.ok).length !== 1 || q.mode !== 'choice') bad.push(`${it.key} 選択肢(${f}) ${T}`);
+      if (f === 2 ? T.length || !q.ans.includes(it.p) || q.mode !== 'map' : T.length !== 4 || new Set(T).size !== 4 || q.opts.filter(o => o.ok).length !== 1 || q.mode !== 'choice') bad.push(`${it.key} 選択肢(${f}) ${T}`); if (twin(q.opts.map(o => o.t))) bad.push(`${it.key} 読みが同じ選択肢(${f}) ${T}`);
       for (const s of [q.q, q.exp, ...q.opts.flatMap(o => [o.t, o.note || ''])]) if (s === undefined || /[{}|一-龠々]|undefined|。。/.test(bare(s))) bad.push(`${it.key} よみがな(${f}) ${s}`);
       if (f !== 3 && [it.p, ...x.ok].some(p => Q.includes(M.prefs[p].slice(0, p ? -1 : 9)))) bad.push(`${it.key} 答えが問題文に出ている ${Q}`);
       if (f === 1 && q.opts.some(o => !o.ok && [...x.ok, ...x.no].includes(o.p))) bad.push(`${it.key} 正しい県がまちがいの選択肢にある ${T}`);
@@ -43,7 +44,7 @@ if (PART === 1) { const c = {}, tell = new Map(), key = s => Z.plain(s).replace(
 if (PART === 1) { const Q = g.window.QUIZ, P = Z.plain, seen = new Map(Q.more.map(q => [P(q[4]) + (q[8] || ''), 1])), st = { 長い: 0, 短い: 0, 読点だけ: 0 }; if (Q.alt?.length !== Q.more.length) bad.push('別の聞き方の数');
   for (const it of Z.more) { const F = Z.forms(it), O = Q.more[it.i]; if (String(F) !== '0,1') { bad.push('別の聞き方がない ' + it.key); continue; }
     for (let k = 0; k < 20; k++) { const q = Z.make(it, 1), T = q.opts.map(o => P(o.t)), t = P(q.q), ok = q.opts.find(o => o.ok), no = q.opts.filter(o => !o.ok).map(o => P(o.t)); n++;
-      if (q.key !== it.key || q.form !== 1 || q.mode !== 'choice' || q.fig || q.veil || T.length !== 4 || new Set(T).size !== 4 || q.opts.filter(o => o.ok).length !== 1 || T.some(x => !x)) bad.push(`${it.key} 別の聞き方の選択肢 ${T}`);
+      if (q.key !== it.key || q.form !== 1 || q.mode !== 'choice' || q.fig || q.veil || T.length !== 4 || new Set(T).size !== 4 || q.opts.filter(o => o.ok).length !== 1 || T.some(x => !x)) bad.push(`${it.key} 別の聞き方の選択肢 ${T}`); if (twin(q.opts.map(o => o.t))) bad.push(`${it.key} 別の聞き方で読みが同じ選択肢 ${T}`);
       for (const s of [q.q, q.exp, ...q.opts.map(o => o.t)]) if (!s || /[{}|一-龠々@；\/]|undefined|。。/.test(bare(s))) bad.push(`${it.key} 別の聞き方のよみがな ${s}`);
       if (q.signs !== !!O[8] || q.signs && (new Set(q.opts.map(o => o.sign)).size !== 4 || ok.sign !== O[8] || q.opts.some(o => !/<(path|circle|g)/.test(Z.sign(o.sign))))) bad.push(`${it.key} 地図記号の図 ${T}`);
       if (!q.signs && t.includes(P(ok.t))) bad.push(`${it.key} 答えが問題文に出ている ${t}`);
@@ -66,8 +67,8 @@ if (PART === 2) { const real = Date.now; let now = t0; g.Date.now = () => now; c
 // 学年別の問題: 同じ問題文がないか、正解がいつも一番長くないか、答えが問題文に出ていないか
 if (PART === 1) { const Q = g.window.QUIZ.more, P = Z.plain, seen = new Map(); for (const [i, q] of Q.entries()) { const t = P(q[4]) + (q[8] || ''); if (seen.has(t)) bad.push('同じ問題文 ' + t); seen.set(t, i); if (P(q[4]).includes(P(q[5]))) bad.push('答えが問題文にある ' + t); if (q[3].some(p => !M.prefs[p])) bad.push('県番号 ' + t); if (q[8] && !Z.sign(q[8]).includes('<path') && !Z.sign(q[8]).includes('<circle')) bad.push('図がない ' + q[8]); }
   console.log(`学年別の問題で正解が一番長いもの ${Q.filter(q => q[6].every(x => P(x).length < P(q[5]).length)).length}/${Q.length}`); console.log(Object.fromEntries([4, 5, 6].map(g => [g + '年', [1, 2, 3, 4].map(l => '★' + l + ' ' + ALL.filter(i => i.g === g && i.lv === l).length).join(' ')]))); }
-// 答えがヒントに出ていないか、正解がいつも一番長くないか
-if (PART === 1) for (const it of Z.items.flat()) if (it.kind === 'hint') for (let k = 0; k < 40; k++) { const q = Z.make(it); if (q.hints.length < 3 || q.hints.some(h => Z.plain(h).includes(M.prefs[it.p].slice(0, -1)))) bad.push('ヒント ' + it.key + q.hints); }
+// 同じヒントが2つ並んでいないか(「最上川がある」と「最上川が流れる」も同じとみなす)、答えがヒントに出ていないか、正解がいつも一番長くないか
+if (PART === 1) for (const it of Z.items.flat()) if (it.kind === 'hint') for (let k = 0; k < 400; k++) { const q = Z.make(it), N = q.hints.map(h => sound(h).replace(/(がある|がながれる|にめんしている|のさんち)$/, '')); if (new Set(N).size !== N.length) bad.push('同じヒント ' + it.key + ' ' + q.hints.map(Z.plain)); if (q.hints.length < 3 || q.hints.some(h => Z.plain(h).includes(M.prefs[it.p].slice(0, -1)))) bad.push('ヒント ' + it.key + q.hints); }
 if (PART === 1) { const W = g.window.QUIZ.why, long = W.filter(w => w[3].every(x => Z.plain(x).length < Z.plain(w[2]).length)).length; console.log(`理由の問題で正解が一番長いもの ${long}/${W.length}`);
 const kinds = {}; for (const it of Z.items.flat()) kinds[it.kind] = (kinds[it.kind] || 0) + 1; console.log(kinds, '県ごとの最少', Math.min(...Z.items.map(i => i.length)), '★3以上の最少', Math.min(...Z.items.map(i => i.filter(x => x.lv > 2).length))); }
 console.log(PART === 1 ? `${ALL.length}問 × 60回と別の聞き方 = ${n}回 問題${bad.length}件` : `${['', '', '割合とかたより', '対戦の出題'][PART]} 問題${bad.length}件`); if (bad.length) { console.log([...new Set(bad)].slice(0, 30).join('\n')); process.exitCode = 1; }
