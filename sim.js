@@ -23,6 +23,7 @@
     comeback: { on: false, v: 0.6 },
     capital: { on: false },
     revolt: { on: false, v: 0.3 },
+    event: { on: true, v: 1.3 },
   };
 
   const GUARD = .85;                         // クイズで復活した直後の守りで、攻撃をはね返す割合
@@ -31,6 +32,18 @@
 
   // 地方別決戦だけで使う航路。東京の島・大崎上島・上島町は、ふだんの航路だと別の地方を通らないと行けないため(どれも実際にある船の便)
   const FERRY = [['港区', 12, '大島町', 12], ['竹原市', 33, '大崎上島町', 33], ['今治市', 37, '上島町', 37]];
+
+  // 社会にちなんだイベント(一覧は events.js): 最初に起きる戦闘数(3倍速で約25秒)、続く長さ(約24秒)、次までの間(約16秒)、強くなる県の数、順位ごとの強さの割合。
+  // 強さは、残っている県の中の順位で決まる(1位がいちばん強く、5位がいちばん弱い)。起きたときの5県は、終わるまで変えない
+  const EVENTS = root.BattleEvents || [], EVENT = { first: 2500, last: 2400, gap: 1600, top: 5, power: [1, .87, .74, .62, .5] };
+  const orders = new Map();
+  function orderOf(def, region) {            // 全国の順位: [[県(8地方のときは地方)の番号, 全国の順位, 値], …]。8地方では、全県の値があるものだけ
+    const key = def.id + (region ? '/' : ''); if (orders.has(key)) return orders.get(key); let L = null;
+    if (!region) L = def.v ? def.v.map((v, i) => [i, v]) : def.top.map(x => Array.isArray(x) ? [...x] : [x]);
+    else if (def.add) L = REGIONS.map((r, i) => { const v = r.prefs.map(p => def.v[p]); return [i, def.add === 'max' ? Math.max(...v) : v.reduce((a, b) => a + b, 0)]; });
+    if (L && L[0].length > 1) { L = L.filter(x => x[1] > 0).sort((a, b) => (def.low ? a[1] - b[1] : b[1] - a[1]) || a[0] - b[0]); L = L.map(x => [x[0], L.findIndex(y => y[1] === x[1]) + 1, x[1]]); } else if (L) L = L.map((x, i) => [x[0], i + 1]);
+    orders.set(key, L); return L;
+  }
 
   const GRIT = [1600, .5];                   // 劣勢の底力: 続く戦闘数(3倍速で約16秒)と、始まる広さ(はじめの半分)。ずっと続くと決着が遅くなるので、1つの県で1回だけ
 
@@ -65,6 +78,8 @@
       this.guard = new Float64Array(T);        // 復活直後の守りが切れる戦闘数
       this.wall = new Float64Array(T);         // その守りが攻撃をはね返す割合
       this.grit = new Float64Array(T);         // 劣勢の底力が切れる戦闘数(0: まだ使っていない)
+      this.lift = new Float64Array(T);         // イベントで強くなっている割合(EVENT.power)
+      this.event = null; this.next = EVENT.first; this.used = []; this.dice = rng(seed ^ 0x5bd1e995);      // 起きているイベント {id, end, tops} / 次に起きる戦闘数 / もう起きたもの / イベントを選ぶ乱数(戦いの乱数と分けて、OFFなら今までと同じ展開にする)
       this.alive = T; this.battles = 0; this.out = []; this.winner = -1; this.judged = false;
       const at = (name, p) => map.cells.findIndex(c => c[0] === name && c[1] === p);
       this.ferry = this.league ? FERRY.map(([a, p, b, q]) => [at(a, p), at(b, q)]) : [];
@@ -78,7 +93,7 @@
     }
 
     setRules(rules) {                        // 対戦中の変更も可
-      this.rules = JSON.parse(JSON.stringify(rules));
+      this.rules = JSON.parse(JSON.stringify(rules)); if (this.event && !this.rules.event?.on) this._calm();
       this.front = []; this.pos = new Int32Array(this.ea.length).fill(-1); this.zfront.fill(0);
       for (let e = 0; e < this.ea.length; e++) this._edge(e);
     }
@@ -101,7 +116,26 @@
       if (R.size.on) s *= Math.pow(this.count[t], R.size.v);
       if (R.morale.on) s *= Math.exp(this.morale[t] * R.morale.v * 1.2);
       if (R.comeback.on && this.grit[t] > this.battles) s *= 1 + 3 * R.comeback.v * Math.max(0, 1 - this.count[t] / this.start[t]);
+      if (this.lift[t]) s *= Math.exp(this.lift[t] * R.event.v);
       return this.help[t] ? s * Math.exp(this.help[t]) : s;
+    }
+
+    // --- イベント ---
+    _calm() { this.event = null; this.lift.fill(0); this.next = this.battles + EVENT.gap; }
+    topsOf(def) {                            // 残っている県の中の上位5県まで: [[県, 残りの中の順位, 全国の順位, 値], …]。順位が決められないときは null
+      const o = orderOf(def, this.unit === 'region'); if (!o) return null;
+      const live = o.filter(x => this.count[x[0]] > 0), n = Math.min(EVENT.top, this.alive); if (!def.v && live.length < n) return null;      // 上位しか分からない統計では、残りの県に足りない分の順位が分からない
+      let k = Math.min(n, live.length); if (live[k] && live[k][1] === live[k - 1][1]) while (k && live[k - 1][1] === live[n][1]) k--;      // 5位と6位が同じ順位なら、その同じ順位の県は入れない
+      if (k < Math.min(3, this.alive) || live[0][1] === live[k - 1][1]) return null; const t = live.slice(0, k);
+      return t.map(x => [x[0], t.findIndex(y => y[1] === x[1]) + 1, x[1], ...x.slice(2)]);
+    }
+    _event(ev) {
+      if (this.event) { if (this.battles >= this.event.end) { this._calm(); ev.event = 'end'; } return; }
+      if (this.battles < this.next) return; const last = EVENTS.find(e => e.id === this.used.at(-1))?.k, by = {};
+      for (const e of EVENTS) { if (this.used.includes(e.id)) continue; const tops = this.topsOf(e); if (tops && (this.stage !== 1 || tops.some(([t]) => this.zalive[this.zoneOf[t]] > 1))) (by[e.k] ||= []).push([e.id, tops]); }
+      const ks = Object.keys(by), k2 = ks.length > 1 ? ks.filter(k => k !== last) : ks; if (!ks.length) { this.next = this.battles + EVENT.gap; return; }
+      let x = this.dice() * k2.reduce((a, k) => a + Math.sqrt(by[k].length), 0); const k = k2.find(k => (x -= Math.sqrt(by[k].length)) < 0) || k2[0], [id, tops] = by[k][Math.floor(this.dice() * by[k].length)];      // 分野を先に選ぶ。数の多い分野が少し選ばれやすい
+      this.event = { id, end: this.battles + EVENT.last, tops }; this.used.push(id); for (const [t, r] of tops) this.lift[t] = EVENT.power[r - 1]; ev.event = 'start';
     }
 
     _give(cell, to, ev) {
@@ -131,7 +165,7 @@
         ev.win = this.winner = left[left.length - 1]; ev.judged = true;
         return ev;
       }
-      this.battles++;
+      this.battles++; if (R.event?.on) this._event(ev);
       if (this.battles % 250 === 1) for (let t = 0; t < this.morale.length; t++) {    // 士気はゆるやかに上下する
         const g = Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
         this.morale[t] = this.morale[t] * 0.93 + g * 0.37;
@@ -210,7 +244,7 @@
     }
 
     // --- 途中保存 ---
-    dump() { const A = Array.from; return { owner: A(this.owner), peak: A(this.peak), morale: A(this.morale), help: A(this.help), guard: A(this.guard), wall: A(this.wall), grit: A(this.grit), revived: A(this.revived), front: this.front, out: this.out, battles: this.battles, winner: this.winner, judged: this.judged, rand: this.rand.at(), ...(this.league ? { stage: this.stage, start: A(this.start) } : {}) }; }
+    dump() { const A = Array.from; return { owner: A(this.owner), peak: A(this.peak), morale: A(this.morale), help: A(this.help), guard: A(this.guard), wall: A(this.wall), grit: A(this.grit), revived: A(this.revived), front: this.front, out: this.out, battles: this.battles, winner: this.winner, judged: this.judged, rand: this.rand.at(), ev: { now: this.event, next: this.next, used: this.used, dice: this.dice.at() }, ...(this.league ? { stage: this.stage, start: A(this.start) } : {}) }; }
     load(d) {                                // dump() の続きから始める。こわれた記録や、地図が変わる前の記録なら何も変えずに false
       const n = this.owner.length, T = this.teams.length, int = (v, a, b) => Number.isInteger(v) && v >= a && v < b, nums = (a, l) => Array.isArray(a) && a.length === l && a.every(Number.isFinite);
       if (d && !d.grit) d = { ...d, grit: new Array(T).fill(0) };      // 底力が時間限定になる前の記録
@@ -219,6 +253,9 @@
       if (gone.size !== d.out.length || !d.out.every((o, i) => int(o.team, 0, T) && int(o.by, -1, T) && o.rank === T - d.out.length + 1 + i) || !d.judged && count.some((c, t) => c > 0 === gone.has(t)) || d.winner >= 0 !== (d.out.length === T - 1) || gone.has(d.winner)) return false;
       const za = new Int32Array(ZONES.length); count.forEach((c, t) => { if (c > 0 && this.league) za[this.zoneOf[t]]++; });
       if (!!d.stage !== this.league || this.league && (!int(d.stage, 1, 3) || !nums(d.start, T) || d.stage === 1 && (za.some(n => !n) || d.owner.some((o, i) => this.zoneOf[o] !== this.zone[i])))) return false;
+      const E = d.ev, tm = EVENTS.length && E?.now; if (E && (!int(E.next, 0, 2e9) || !Array.isArray(E.used) || !Number.isInteger(E.dice) || tm && (!EVENTS.some(e => e.id === tm.id) || !int(tm.end, 0, 2e9) || !Array.isArray(tm.tops) || !tm.tops.length || !tm.tops.every(x => Array.isArray(x) && int(x[0], 0, T) && int(x[1], 1, EVENT.top + 1) && int(x[2], 1, 48))))) return false;
+      this.lift.fill(0); this.event = tm ? { id: tm.id, end: tm.end, tops: tm.tops.map(x => [...x]) } : null; if (tm) for (const [t, r] of tm.tops) this.lift[t] = EVENT.power[r - 1];
+      if (E) { this.next = E.next; this.used = [...E.used]; this.dice.at(E.dice); } else this.next = d.battles + EVENT.gap;      // イベントができる前の記録には ev がない
       if (this.league) { this.stage = d.stage; this.start.set(d.start); this.zalive.set(za); }
       this.owner.set(d.owner); this.count.set(count); for (const k of ['peak', 'morale', 'help', 'guard', 'wall', 'grit', 'revived']) this[k].set(d[k]);
       this.out = d.out.map(o => ({ ...o })); this.alive = T - d.out.length; this.battles = d.battles; this.winner = d.winner; this.judged = !!d.judged; this.rand.at(d.rand); this.setRules(this.rules);
@@ -230,5 +267,5 @@
     ranking() { return [...this.count.keys()].filter(t => this.count[t] > 0).sort((a, b) => this.count[b] - this.count[a] || a - b); }
   }
 
-  root.BattleSim = { Sim, DEFAULT_RULES, REGIONS, ZONES };
+  root.BattleSim = { Sim, DEFAULT_RULES, REGIONS, ZONES, EVENT };
 })(typeof self !== 'undefined' ? self : globalThis);

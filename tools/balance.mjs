@@ -6,7 +6,7 @@ if (isMainThread) {
   for (let k = 0; k < 8; k++) new Worker(new URL(import.meta.url), { argv: process.argv.slice(2), workerData: k }).on('message', m => { for (const p in m) { const r = res[p] ||= { n: 0, win: 0, q: 0, rev: 0, rank: 0, b: 0 }; for (const x in r) r[x] += m[p][x]; } }).on('error', e => { console.error(e); process.exitCode = 1; }).on('exit', () => { if (!--left) { console.log(`${LEAGUE ? '地方別決戦 ' : ''}ゲージ${G} 取る数${GAIN} 勢い${HELP}`); for (const p of P) { const r = res[p]; console.log(`正答率${p * 100}%: 優勝${(r.win / r.n * 100).toFixed(0)}% 平均${(r.rank / r.n).toFixed(1)}位 出題${(r.q / r.n).toFixed(1)} 復活${(r.rev / r.n).toFixed(2)} 戦闘${Math.round(r.b / r.n)}`); } } });
 } else {
   const dir = new URL('..', import.meta.url), g = { window: {}, Math, JSON }; g.self = g.window; vm.createContext(g);
-  for (const f of ['map-data.js', 'sim.js']) vm.runInContext(fs.readFileSync(new URL(f, dir), 'utf8'), g);
+  for (const f of ['map-data.js', 'events.js', 'sim.js']) vm.runInContext(fs.readFileSync(new URL(f, dir), 'utf8'), g);
   const { MAP, BattleSim: { Sim } } = g.window, out = {};
   for (const p of [0, .5, .8, 1]) { const r = out[p] = { n: 0, win: 0, q: 0, rev: 0, rank: 0, b: 0 };
     for (let me = workerData; me < 47; me += 8) for (let s = 1; s <= 4; s++) {

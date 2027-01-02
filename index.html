@@ -27,6 +27,7 @@
   <div id="tip" hidden></div>
   <div id="zoom"><button class="fs" hidden>全画面</button><button id="zin" aria-label="地図を拡大">＋</button><button id="zout" aria-label="地図を縮小">−</button><button id="zfit" hidden><ruby>全体<rt>ぜんたい</rt></ruby>に<ruby>戻<rt>もど</rt></ruby>す</button></div>
   <div id="banner" role="status"></div>
+  <div id="event" role="status" hidden></div>
   <div id="card" role="status"></div>
   <div id="cover"></div>
 </main>
@@ -63,10 +64,10 @@
     <h2 class="red">脱落</h2>
     <ol id="outs"><li class="none">まだ脱落はありません</li></ol>
   </section>
-  <footer id="src"><details><summary>データの出典</summary>地図: 「国土数値情報（行政区域データ）」（国土交通省、令和6年1月1日時点、CC BY 4.0）<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2024.html">データの配布元</a>を加工して作成。政令指定都市は区ごと。小笠原村は含みません。海の航路と対戦の展開は独自のもので、国が作成したものではありません。クイズの統計は、農林水産省の作物統計・畜産統計・漁業生産統計などと、気象庁の平年値（1991〜2020年）、国土地理院の面積調、2020年国勢調査（総務省統計局）を加工して使っています。漢字のお手本の線は、<a href="https://kanjivg.tagaini.net/">KanjiVG</a>（© Ulrich Apel、<a href="https://creativecommons.org/licenses/by-sa/3.0/deed.ja">CC BY-SA 3.0</a>）を加工して使っています。</details></footer>
+  <footer id="src"><details><summary>データの出典</summary>地図: 「国土数値情報（行政区域データ）」（国土交通省、令和6年1月1日時点、CC BY 4.0）<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2024.html">データの配布元</a>を加工して作成。政令指定都市は区ごと。小笠原村は含みません。海の航路と対戦の展開は独自のもので、国が作成したものではありません。クイズの統計は、農林水産省の作物統計・畜産統計・漁業生産統計などと、気象庁の平年値（1991〜2020年）、国土地理院の面積調、2020年国勢調査（総務省統計局）を加工して使っています。イベントの順位には、これに加えて、国土地理院（都道府県の最高地点・湖の面積・島の数）、文化庁（国宝の建造物・古墳の数）、経済産業省（伝統的工芸品・製造品出荷額等）の公表値を使っています。漢字のお手本の線は、<a href="https://kanjivg.tagaini.net/">KanjiVG</a>（© Ulrich Apel、<a href="https://creativecommons.org/licenses/by-sa/3.0/deed.ja">CC BY-SA 3.0</a>）を加工して使っています。</details></footer>
 </aside>
 <div id="quiz" role="dialog" aria-labelledby="qq" hidden></div>
-<div id="menu" role="dialog" aria-modal="true" aria-label="遊び方" hidden></div>
+<div id="menu" role="dialog" aria-modal="true" aria-label="都道府県バトルロワイヤル" hidden></div>
 <div id="pages" hidden>      <!-- メニューから開く画面の中身。開くときに #menu へ移し、閉じるときに戻す -->
   <section id="log" hidden>
     <div id="ltabs" role="tablist" aria-label="記録の種類"></div>
@@ -91,6 +92,7 @@
   </section>
 </div>
 <script src="map-data.js"></script>
+<script src="events.js"></script>
 <script src="sim.js"></script>
 <script src="quiz-data.js"></script>
 <script src="quiz-more.js"></script>

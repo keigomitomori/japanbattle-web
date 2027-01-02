@@ -165,7 +165,7 @@ rt{font-size:.5em;font-weight:400;letter-spacing:0}.noruby rt{display:none}
 #qpass{align-self:flex-start;background:none}#qr:empty{display:none}#qr{display:grid;gap:8px}#qr b{font:30px/1.5 var(--big)}#qr.ok b{color:#5ee79b}#qr.ng b{color:#ff9a8f}#qr p{margin:0;font-size:18px;line-height:1.9}#qr .gain{font-weight:700;color:var(--gold)}#qnext{min-height:56px;font-size:19px;margin-top:4px}
 .qk{margin:auto 0 0;display:flex;align-items:center;gap:10px;font-size:14px;color:#c8d4dd}.qk i{width:34px;height:5px;background:var(--gold);border-radius:3px;flex:none}#quiz:is(.mapmode,.veil):not(.done) .qk i{background:#fff}
 #menu{position:fixed;inset:0;z-index:6;background:#02070ddb;overflow-y:auto;display:grid;padding:20px}
-#menu .box{margin:auto;width:min(1080px,100%)}#menu.mode .box{width:min(820px,100%)}#menu .box>h2{margin:0 0 12px;font:clamp(28px,4.4vw,48px)/1.6 var(--big);color:#fff;text-align:center}
+#menu .box{margin:auto;width:min(1080px,100%)}#menu.mode .box{width:min(820px,100%)}#menu h2 b{display:inline-block;font-weight:400;color:var(--gold)}#menu .box>h2{margin:0 0 12px;font:clamp(28px,4.4vw,48px)/1.6 var(--big);color:#fff;text-align:center}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}.two button{min-height:200px;white-space:normal;padding:20px;display:grid;align-content:center;gap:10px;border-width:2px}.two b{font:400 clamp(24px,3.2vw,36px)/1.6 var(--big)}.two span{font-size:16px;line-height:1.9}
 #mplay{background:var(--gold);border-color:var(--gold);color:#1a1200}@media(hover:hover){#mplay:hover{background:#ffe07d}}
 .prefs{display:grid;grid-template-columns:1fr 1fr;gap:8px 30px}.prefs h3{margin:4px 0;font-size:15px;color:var(--sub);font-weight:700}.prefs p{margin:0;display:flex;flex-wrap:wrap;gap:8px}.prefs button{display:flex;align-items:center;gap:7px;min-height:48px;padding:4px 12px;font-size:16px;line-height:1.5}.prefs button[aria-current]{border:2px solid var(--on);background:var(--sel)}.prefs em{color:var(--gold);font-style:normal}
@@ -309,7 +309,7 @@ body:not(.play) #controls{grid-template-columns:repeat(3,minmax(0,1fr))}body:not
 /* 全画面: iPad では左上に「×」が出るので、カードの左上のボタンをその右から並べる */
 #zoom .fs{font-size:14px;padding:0 12px}
 @media(pointer:coarse){html:fullscreen .page:not(.mode) .mbar{padding-left:84px}}
-@media(pointer:coarse){.ru .sl label>span{min-height:44px;font-size:16px}}      /* 指で押しやすい高さ */
+@media(pointer:coarse){.ru .sl label>span{min-height:44px;font-size:16px}.page #rl .ru .sl label>span{min-height:var(--tap,44px)}}      /* 指で押しやすい高さ。--tap は、fitRule で縮めても44pxを保つための値 */
 /* タブレットのルール画面: 画面の高さを使いきって1画面に並べる */
 @media(min-width:700px) and (max-aspect-ratio:1/1),(min-width:821px) and (min-aspect-ratio:1/1){
   .page #rl{display:grid;grid-template-rows:auto auto 1fr;gap:10px;min-height:100%}.page #rl>h2{margin:4px 0 0;font:20px/1.4 var(--disp);color:#fff}
@@ -319,7 +319,7 @@ body:not(.play) #controls{grid-template-columns:repeat(3,minmax(0,1fr))}body:not
 }
 @media(min-width:821px) and (min-aspect-ratio:1/1){
   .page #presets{grid-template-columns:repeat(5,1fr)}.page #presets button{padding:4px 12px 8px}.page #presets b{font-size:21px}.page #presets span{font-size:14px;line-height:1.7}
-  .page #rgrid{grid-template-columns:repeat(4,1fr)}.play .page #rgrid{grid-template-columns:repeat(3,1fr)}.page .ru,.page #cfg{padding:6px 14px}.page .ru>label{font-size:18px}.page .ru p{font-size:15px;line-height:1.75}
+  .page #rgrid{grid-template-columns:repeat(4,1fr)}.page .ru,.page #cfg{padding:6px 14px}.page .ru>label{font-size:18px}.page .ru p{font-size:15px;line-height:1.75}
 }
 body:not(.play,.top) .page #rl :is(#presets span,.ru p){line-height:1.55}body:not(.play,.top) .page #rl :is(#presets b,.ru>label){line-height:1.5}
 /* 小さめのタブレットと、Safari のタブの列で低くなった縦画面: 文字と余白を少し詰めて、1画面に収める。それでも足りない分は app.js の fitRule が縮める */
@@ -390,3 +390,13 @@ body:not(.play) :is(#controls,#zoom,#cover,#card) rt{display:none}
 .three{display:grid;grid-auto-rows:1fr;gap:16px;width:min(520px,100%);margin:0 auto}.three button{display:grid;align-content:center;justify-items:center;gap:0;min-height:124px;padding:10px 16px 14px;border-width:2px;white-space:normal}.three b{font:400 clamp(26px,3.4vw,36px)/1.6 var(--big)}.three span{font-size:16px;line-height:1.9;font-weight:400}.three ruby{ruby-align:center}.three #mcont{margin:0;padding:10px 16px 14px;gap:0}.three button:disabled{opacity:1;background:#081826;border-color:#24394b;color:#8ba1b2}
 @media(max-height:720px){.three{gap:12px}.three button{min-height:108px}}
 #menu.mode .mf button{width:148px;min-height:52px;padding:0 4px}
+/* 社会にちなんだイベント。.new は始まったときの大きい表示(対戦は止まっている)で、沖縄の枠と日本海にかぶせ、本州を隠さない。ないときは続いている間の小さい表示で、日本海の空いている所に置く */
+#event{position:absolute;left:14px;top:37%;padding:5px 14px 8px;background:#090311e6;border-top:4px solid #7dffa0;pointer-events:none}#event[hidden],#banner.on~#event,body:has(#quiz:not([hidden])) #event{display:none}
+#event .t{font:22px/1.5 var(--big);color:var(--gold);white-space:nowrap}#event p{display:none;margin:0 0 6px;font-size:19px;line-height:1.7;color:#fff}#event p i{display:inline-block;font-style:normal}
+#event ol{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:auto auto auto auto auto;gap:0 8px;justify-content:start;align-items:baseline;font:16px/1.7 var(--disp)}#event li{display:contents}#event li>*{grid-row:auto}#event li span{color:var(--sub);text-align:right}#event li i{align-self:center}#event li b{font-weight:400;white-space:nowrap}#event li em{font-style:normal;text-align:right;color:#c8d4dd;white-space:nowrap}#event li small{grid-column:5;font-size:.75em;color:var(--sub);white-space:nowrap}
+#event li i{grid-column:2}#event li span{grid-column:1}#event li b{grid-column:3}#event li em{grid-column:4}#event li.me :is(b,span){color:var(--gold)}#event li.gone>*{opacity:.4}#event:not(.new) em{display:none}#event:not(.new) small{grid-column:4}
+#event .tm{height:6px;margin-top:6px;background:#04101b;border:1px solid #3d5c75;border-radius:3px;overflow:hidden}#event .tm u{display:block;height:100%;background:#7dffa0;transform-origin:0 0}
+#event.new{top:3%;padding:12px 24px 16px;background:#090311f5;animation:wipe .35s ease-out;z-index:2}#event.new .t{font-size:40px;line-height:1.35}#event.new p{display:block}#event.new ol{font-size:23px;gap:0 12px}
+body:not(.play) #event rt{display:none}#event ruby{ruby-align:center}#event p rt{font-size:.45em;letter-spacing:-.04em}.play:not(.noruby) #event ol{line-height:1.5}.play:not(.noruby) #event:not(.new) ol{line-height:1.35}#event:not(.new) .t{line-height:1.3}
+@media(max-width:820px) and (max-aspect-ratio:1/1) and (max-width:699px),(max-width:820px) and (min-aspect-ratio:1/1){#event{left:8px;padding:4px 8px 6px}#event .t{font-size:14px}#event ol{font-size:12px;gap:0 5px}#event.new{padding:6px 12px 8px}#event.new .t{font-size:22px}#event.new p{font-size:13px}#event.new ol{font-size:15px;gap:0 7px}#event:not(.new) ol{display:none}}
+@media(min-width:821px) and (min-aspect-ratio:1/1) and (max-height:850px),(min-width:700px) and (max-width:800px) and (max-aspect-ratio:1/1){#event:not(.new){padding:3px 12px 6px}#event:not(.new) .t{font-size:18px}#event:not(.new) ol{font-size:14px}.play:not(.noruby) #event:not(.new) ol{line-height:1.22}}

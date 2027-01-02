@@ -1,5 +1,5 @@
 {
-const { Sim, DEFAULT_RULES, ZONES } = window.BattleSim, M = window.MAP, Z = window.BattleQuiz, $ = id => document.getElementById(id);
+const { Sim, DEFAULT_RULES, ZONES, EVENT } = window.BattleSim, M = window.MAP, Z = window.BattleQuiz, $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const clone = o => JSON.parse(JSON.stringify(o)), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -14,6 +14,7 @@ const RULES = [
   ['comeback', '{劣勢|れっせい}の{底力|そこぢから}', '{領土|りょうど}が/はじめの{半分|はんぶん}に/なると、/しばらくの{間|あいだ}だけ/{強|つよ}くなる。/1つの{県|けん}で/1{回|かい}まで。', '{底力|そこぢから}の{強|つよ}さ', [.3, .45, .6, .7, .8]],
   ['capital', '{県庁|けんちょう}を/{取|と}られたら/{脱落|だつらく}', '{県庁|けんちょう}のある/{市|し}や{区|く}を/{取|と}られると、/{残|のこ}りの{領土|りょうど}も/ぜんぶ/{相手|あいて}のものになる。'],
   ['revolt', '{反乱|はんらん}と{復活|ふっかつ}', '{取|と}られた/{土地|とち}が/{元|もと}の{県|けん}に/{戻|もど}ることがある。/{県|けん}の{復活|ふっかつ}は/1{回|かい}まで。/{残|のこ}り4つからは/{起|お}きない。', '{反乱|はんらん}の{回数|かいすう}', [.1, .2, .3, .4, .5]],
+  ['event', '{社会|しゃかい}のイベント', '{時間|じかん}がたつと/{起|お}きる。/{残|のこ}っている{県|けん}の/{上位|じょうい}5{県|けん}が、/しばらく{強|つよ}くなる。', '{強|つよ}くなる{大|おお}きさ', [.7, 1, 1.3, 1.6, 2]],
 ];
 const R = (o = {}) => { const r = clone(DEFAULT_RULES); for (const k in o) Object.assign(r[k], o[k]); return r; };
 const PRESETS = [
@@ -21,7 +22,7 @@ const PRESETS = [
   ['{大荒|おおあ}れ', R({ size: { v: .15 }, morale: { v: .8 }, comeback: { on: true, v: .6 }, revolt: { on: true, v: .5 } }), '{逆転|ぎゃくてん}や{反乱|はんらん}が/つぎつぎに{起|お}きる。'],
   ['{県庁|けんちょう}を{落|お}とせ', R({ capital: { on: true } }), '{県庁|けんちょう}を{取|と}れば、/{相手|あいて}の{領土|りょうど}が/ぜんぶ{手|て}に{入|はい}る。'],
   ['{強|つよ}い{県|けん}がより{強|つよ}く', R({ size: { v: .7 }, morale: { v: .2 } }), '{大|おお}きい{県|けん}ほど{有利|ゆうり}。/{逆転|ぎゃくてん}はむずかしい。'],
-  ['{運|うん}だけ', R({ size: { on: false }, morale: { on: false }, surround: { on: false } }), '{強|つよ}さの{差|さ}なし。/どの{県|けん}にも/チャンスがある。'],
+  ['{運|うん}だけ', R({ size: { on: false }, morale: { on: false }, surround: { on: false }, event: { on: false } }), '{強|つよ}さの{差|さ}なし。/どの{県|けん}にも/チャンスがある。'],
 ];
 
 /* ---------- 保存(この端末だけ) ---------- */
@@ -37,6 +38,7 @@ const playing = () => mode === 'play', liveRules = () => { const r = clone(S.rul
 for (const k in S.rules) { const r = saved.rules?.[k]; if (r) { S.rules[k].on = !!r.on; if ('v' in S.rules[k] && Number.isFinite(r.v)) S.rules[k].v = clamp(r.v, 0, 1); } }
 // 前の版は0〜100のバーだったので、保存されていた途中の値を、いちばん近い段に合わせる。底力の .5 は前の版の標準なので、今の標準(3段目)にする
 for (const [k, , , , lv] of RULES) if (lv) { const v = S.rules[k].v; S.rules[k].v = k === 'comeback' && v === .5 ? .6 : lv.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a); }
+if (saved.rules && !saved.rules.event && ['size', 'morale', 'surround'].every(k => !S.rules[k].on)) S.rules.event.on = false;      // イベントができる前に「運だけ」を選んでいた保存
 const save = () => { try { localStorage.setItem('todofuken-battle', JSON.stringify(S)); } catch { } };
 
 /* ---------- 色 ---------- */
@@ -148,7 +150,7 @@ function draw(now) {
   cx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); cx.textAlign = 'center'; cx.textBaseline = 'middle';
   const used = [], big = Math.min(view.w, view.h) / 800, free = (x, y, w, h) => { for (const u of used) if (Math.abs(u[0] - x) < (u[2] + w) / 2 && Math.abs(u[1] - y) < (u[3] + h) / 2) return false; used.push([x, y, w, h]); return true; };
   const me = myTeam(), L = [...labels].sort((a, b) => (b[0] === me) - (a[0] === me) || b[1].A - a[1].A);
-  for (const [t, l] of L) { const z = clamp(Math.sqrt(l.A) * 10 * s * .2 + 5, Math.max(9.5, 10.5 * big), 34 * Math.max(.6, big)), x = l.x * s + view.x, y = l.y * s + view.y, n = sim.teams[t].short; if (x < -40 || x > view.w + 40 || y < -20 || y > view.h + 20) continue; if (free(x, y, z * n.length * .9, z * .85) || t === me) text(n, x, y, z, t === me ? '#ffd34d' : '#fff'); }
+  for (const [t, l] of L) { const z = clamp(Math.sqrt(l.A) * 10 * s * .2 + 5, Math.max(9.5, 10.5 * big), 34 * Math.max(.6, big)), x = l.x * s + view.x, y = l.y * s + view.y, n = sim.teams[t].short, up = evKey && sim.lift[t] > 0; if (x < -40 || x > view.w + 40 || y < -20 || y > view.h + 20) continue; if (free(x, y, z * (n.length * .9 + (up ? 1 : 0)), z * .85) || t === me) { text(n, x, y, z, t === me ? '#ffd34d' : '#fff'); if (up) { const w = Math.max(z * .8, 12), X = x - cx.measureText(n).width / 2 - w * .62; cx.beginPath(); cx.moveTo(X, y - w * .48); cx.lineTo(X + w * .48, y + w * .36); cx.lineTo(X - w * .48, y + w * .36); cx.closePath(); cx.lineWidth = Math.max(2.4, w * .22); cx.strokeStyle = '#04101b'; cx.stroke(); cx.fillStyle = '#7dffa0'; cx.fill(); } } }      // イベントで強くなっている県は、名前の左に緑の▲を付ける
   if (view.k > 4) for (let i = 0; i < M.cells.length; i++) if (seen(i)) { const c = M.cells[i], n = c[0].replace(/^.+市(?=.+区$)/, ''), z = 12, w = z * n.length; if (Math.sqrt(c[4]) * 10 * s < w * .9) continue; const x = c[2] * s + view.x, y = c[3] * s + view.y; if (free(x, y, w, z)) text(n, x, y, z, '#e6eef4'); }
   const DL = S.speed >= 10 ? 650 : 1600; dying = dying.filter(d => now - d.t < DL); for (const d of dying) { const a = (now - d.t) / DL; cx.globalAlpha = 1 - a ** 3; text(d.n, d.x * s + view.x, d.y * s + view.y - a * 14, 22 * Math.max(.7, big), '#ff5a5a'); cx.globalAlpha = 1; }
 }
@@ -178,7 +180,7 @@ function fitRank() {
 const gaugeMo = (e, m) => { e.dataset.lv = m; e.setAttribute('aria-label', `士気 ${Z.plain(MORALE[m])}`); [...e.children].forEach((x, i) => x.classList.toggle('on', i <= m)); };      // 士気のゲージ(4つの目盛り)
 let outKey = '';
 function panel() {
-  zones(); const mz = pre() && playing() ? zoneOf(S.me) : -1, rk = sim.ranking().filter(t => mz < 0 || zoneOf(t) === mz), top = Math.max(1, sim.count[rk[0]]), pos = new Map(rk.map((t, i) => [t, i])), mine = playing() ? pos.get(S.me) ?? -1 : -1;
+  zones(); eventPanel(); const mz = pre() && playing() ? zoneOf(S.me) : -1, rk = sim.ranking().filter(t => mz < 0 || zoneOf(t) === mz), top = Math.max(1, sim.count[rk[0]]), pos = new Map(rk.map((t, i) => [t, i])), mine = playing() ? pos.get(S.me) ?? -1 : -1;
   rows.forEach((r, t) => { const p = pos.has(t) ? pos.get(t) : 99, y = mine >= RN ? (t === S.me ? RN - 1 : p === RN - 1 ? 99 : p) : p, on = y < RN, m = on ? mood(t) : -1, k = on ? y + ':' + p + '/' + sim.count[t] + '/' + top + '/' + m : 'x'; if (k === r.last) return; r.last = k; r.e.style.transform = `translateY(${Math.min(y, RN) * RH}px)`; r.e.style.opacity = on ? 1 : 0; r.e.setAttribute('aria-hidden', !on); if (on) { r.no.textContent = p + 1; r.u.style.width = `calc((100% - var(--num)) * ${sim.count[t] / top})`; r.n.textContent = sim.count[t]; if (m >= 0) gaugeMo(r.mo, m); } });
   $('alive').textContent = rk.length; $('total').textContent = mz >= 0 ? ZONES[mz].prefs.length : sim.stage === 2 ? ZONES.length : sim.teams.length; $('rank').style.height = Math.min(RN, rk.length) * RH + 'px';
   showMe(); const outs = sim.out.filter(o => mz >= 0 ? zoneOf(o.team) === mz : sim.stage !== 2 || o.rank <= ZONES.length), k = sim.stage + ':' + sim.out.length + ':' + (sim.out[0]?.team ?? '') + ':' + sim.winner;
@@ -191,6 +193,17 @@ const replay = (el, ms) => { el.classList.remove('on'); void el.offsetWidth; el.
 function cardOut(o) { const c = $('card'); c.classList.remove('good'); c.innerHTML = `<div class="r">${pre() ? `${rb(ZN[zoneOf(o.team)])} ${zoneRank(o)}位` : `${o.rank}位`} <em>脱落</em></div><div class="n" style="color:${css(color[o.team])}">${full(o.team)}</div><div class="b"><i class="c" style="background:${css(color[o.by])}"></i>${name(o.by)}が${o.why === 'capital' ? '県庁を攻略' : o.why === 'judge' ? '領土数で勝利' : '撃破'}</div>`; clearTimeout(cardT); cardT = replay(c, 2600); }
 function cardBack(t, why = Z.ruby('{反乱|はんらん}で{復活|ふっかつ}。しばらく{攻|せ}められにくい')) { const c = $('card'); c.classList.add('good'); c.innerHTML = `<div class="r"><em>復活</em></div><div class="n" style="color:${css(color[t])}">${name(t)}</div><div class="b"><span>${why}</span></div>`; clearTimeout(cardT); cardT = replay(c, 2600); }
 function bannerShow(t, v = '') { $('banner').innerHTML = `<div class="t">${t}</div>${v ? `<div class="v">${v}</div>` : ''}`; clearTimeout(banT); banT = replay($('banner'), 3400); }
+/* 社会にちなんだイベント: 始まりは題名・どんな県が強くなるか・上位5県の順位を大きく見せて少し止める。そのあとは小さくして、終わるまで出しておく */
+const EVS = new Map(window.BattleEvents.map(e => [e.id, e])); let evKey = '', evT;
+const amount = (v, u) => v === undefined ? '' : `${v >= 100 ? Math.round(v).toLocaleString('ja-JP') : v >= 1 ? +v.toFixed(1) : +v.toPrecision(1)}${u}`;
+function eventPanel() {
+  const E = sim.event, on = !!E && S.speed <= 10 && !fast && !waiting() && sim.winner < 0, k = on ? [E.id, E.end, myTeam(), ...E.tops.map(([t]) => sim.count[t] > 0)].join() : '', el = $('event');
+  if (k === evKey) return; evKey = k; dirty = true; el.hidden = !on; if (!on) { el.classList.remove('new'); return; } const e = EVS.get(E.id);
+  el.innerHTML = `<div class="t">${rb(e.t)}</div><p>${ph(e.d)}</p><ol>${E.tops.map(([t, r, n, v]) => `<li class="${t === myTeam() ? 'me' : ''}${sim.count[t] ? '' : ' gone'}"><span>${r}位</span><i class="c" style="background:${css(color[t])}"></i><b>${full(t)}</b><em>${amount(v, e.u)}</em>${n === r ? '' : `<small>${rb(`{全国|ぜんこく}${n}{位|い}`)}</small>`}</li>`).join('')}</ol><div class="tm"><u></u></div>`;      // 1位の県が脱落したあとも正しく覚えられるように、全国の順位がちがうときは書きそえる
+}
+function eventShow() {
+  evKey = ''; eventPanel(); if (!evKey) return; const ms = S.speed <= 3 ? 3200 : 1500, el = $('event'); clearTimeout(banT); $('banner').classList.remove('on'); clearTimeout(evT); el.classList.add('new'); evT = setTimeout(() => el.classList.remove('new'), ms); freeze = Math.max(freeze, performance.now() + ms); play('chime');
+}
 const champs = () => `<ul class="champs">${ZONES.map((_, z) => { const t = sim.champ(z); return `<li${P && t === S.me ? ' class="me"' : ''}><small>${rb(ZN[z])}</small><b><i class="c" style="background:${css(color[t])}"></i>${full(t)}</b></li>`; }).join('')}</ul>`;
 function zoneShow(z) {                       // 地方の勝者が決まった
   const t = sim.champ(z); if (t < 0 || !pre()) return; const me = P && t === S.me, last = !left(); bannerShow(rb(`${zoneName(z)}の{勝者|しょうしゃ}`), `<span style="color:${css(color[t])}">${full(t)}</span>${me ? `<small>${rb('{全国決戦|ぜんこくけっせん}に{進|すす}みます')}</small>` : ''}`); play('chime', me); if (me || last) freeze = Math.max(freeze, performance.now() + (S.speed <= 10 ? 2400 : 1000));
@@ -201,7 +214,7 @@ function finalShow() {                       // 全部の地方の勝者がそ�
 }
 function cover(html, win) { const c = $('cover'); c.innerHTML = html; c.classList.toggle('win', !!win); replay(c); }
 const hideCover = () => $('cover').classList.remove('on', 'win');
-const clearFx = () => { clearTimeout(cardT); clearTimeout(banT); $('card').classList.remove('on'); $('banner').classList.remove('on'); hideCover(); };
+const clearFx = () => { clearTimeout(cardT); clearTimeout(banT); $('card').classList.remove('on'); $('banner').classList.remove('on'); clearTimeout(evT); $('event').classList.remove('new'); hideCover(); };
 
 /* ---------- 音 ---------- */
 let snd = null;
@@ -217,7 +230,7 @@ function reset() {
   epoch++; quiz = null; cam = null; $('quiz').hidden = true; setVol(); P = playing() ? { gauge: 1, asked: 0, right: 0, rev: 0, down: false, log: [], prefs: [], keys: [] } : null; running = started = ended = fast = false; acc = calm = freeze = 0; hits = new Set(); flashes = []; dying = []; labels = new Map(); outKey = ''; clearFx();
   sim = new Sim(M, { seed: +$('seed').value || 1, unit: playing() ? 'pref' : S.unit, rules: liveRules(), league: S.league }); color = palette(sim); buildRank(); placeLabels(); panel(); fitRank(); stale = true; music(); buttons();
 }
-const TOP = 'トップへ';                       // 対戦が終わってからの道は1本: 優勝画面 →「トップへ」→ 最初の画面(遊び方を選ぶ)。「対戦開始」を押すまで始めない
+const TOP = 'トップへ';                       // 対戦が終わってからの道は1本: 優勝画面 →「トップへ」→ 最初の画面(見出しはゲーム名)。「対戦開始」を押すまで始めない
 function buttons() { $('play').innerHTML = Z.ruby(ended || sim.winner >= 0 ? TOP : running ? '{一時停止|いちじていし}' : started ? '{再開|さいかい}' : '{対戦開始|たいせんかいし}'); $('skip').disabled = fast || sim.winner >= 0; $('again').disabled = !started;
   const idle = !running && !fast; $('play').classList.toggle('main', idle); $('play').classList.toggle('hold', running && !ended && sim.winner < 0); document.body.classList.toggle('idle', idle && started); }      // 黄色の塗りは「いま押してほしい1つ」だけ。止まっているときは対戦ボタン、動いているときはクイズ。オレンジ(hold)は「一時停止」だけ
 function start() {
@@ -254,6 +267,7 @@ function handle(ev, now, quiet) {
   if (ev.changes.length) borderDirty = dirty = true;
   if (quiet) return;
   if (ev.revive !== undefined) { cardBack(ev.revive, P && ev.revive === S.me ? Z.ruby('クイズに{正解|せいかい}して{復活|ふっかつ}した') : undefined); play('revive'); }
+  if (ev.event === 'start') eventShow();
   if (ev.stage === 2) return finalShow();
   if (ev.out && !ev.win && sim.winner < 0) {
     calm = 0; const me = P && ev.outs.find(o => o.team === S.me); cardOut(me || ev.out); if (me) { P.down = true; freeze = now + 1600; }
@@ -288,6 +302,7 @@ function frame(now) {
     while (acc >= 1 && sim.winner < 0) { acc--; const ev = sim.step(); if (!ev) break; if (P) track(ev); handle(ev, now, false); if (now < freeze) { acc = 0; break; } if (performance.now() - e > 12) { acc = Math.min(acc, 1); break; } }
   }
   if (running && P && now - kept > 3000) keep();
+  if (evKey && sim.event) $('event').lastElementChild.firstElementChild.style.transform = `scaleX(${clamp((sim.event.end - sim.battles) / EVENT.last, 0, 1)})`;      // イベントの残り時間
   if (stale) repaint();
   if (now - lastLabel > 220 && (dirty || lastLabel === 0)) { lastLabel = now; placeLabels(); panel(); }
   let moving = false; for (const l of labels.values()) { const dx = l.tx - l.x, dy = l.ty - l.y; if (Math.abs(dx) + Math.abs(dy) > 8) { l.x += dx * Math.min(1, dt * 5); l.y += dy * Math.min(1, dt * 5); moving = true; } }
@@ -313,8 +328,8 @@ function drawRules() {
 }
 // タブレットの1画面に収まらないときだけ、ルール画面の中身を少し縮める(文字の大きさやSafariの上の帯の高さは、端末や設定でちがうため)
 function fitRule() {
-  const r = $('rule'), l = $('rl'); l.style.zoom = ''; if (r.hidden || !matchMedia('(min-width:700px) and (max-aspect-ratio:1/1),(min-width:821px) and (min-aspect-ratio:1/1)').matches) return;
-  for (let z = .98; r.scrollHeight > r.clientHeight + 1 && z >= .74; z -= .02) l.style.zoom = z;
+  const r = $('rule'), l = $('rl'); l.style.zoom = ''; l.style.removeProperty('--tap'); if (r.hidden || !matchMedia('(min-width:700px) and (max-aspect-ratio:1/1),(min-width:821px) and (min-aspect-ratio:1/1)').matches) return;
+  for (let z = .98; r.scrollHeight > r.clientHeight + 1 && z >= .74; z -= .02) { l.style.zoom = z; l.style.setProperty('--tap', Math.ceil(44 / z) + 'px'); }
 }
 function applyRules() { sim.setRules(liveRules()); borderDirty = true; dirty = true; panel(); save(); $('presets').querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', JSON.stringify(PRESETS[i][1]) === JSON.stringify(S.rules))); }
 $('presets').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.rules = clone(PRESETS[b.dataset.i][1]); drawRules(); applyRules(); $('presets').children[b.dataset.i].focus(); };
@@ -477,7 +492,7 @@ function setGrade(v) { S.grade = v; $('gsel').value = v; save(); }
 function setMode(m) { mode = m; document.body.classList.toggle('play', playing()); $('me').hidden = !playing(); if (playing() && S.speed > 10) { S.speed = 3; $('speed').querySelector('[value="3"]').checked = true; } meKey = ''; reset(); }
 // たまに使うもの(記録(自動では勝率)・ルール・遊び方・音・ふりがな・間違った問題の出し方・最初から・出典)を「メニュー」にまとめる。どれも地図の上に重ねたカードで開き、左上で1つ前へ、右上で元の画面(対戦や優勝画面)へ戻る。
 // 中身の本物(#sound・#src・#log・#rule・#odds)は、開くときに #menu へ移し、閉じるときに元の場所へ戻す
-const PAGE = { log: '{記録|きろく}', rule: 'ルール', odds: '勝率を調べる', mode: '{遊|あそ}び{方|かた}を{選|えら}ぶ', new: 'はじめから', pref: '{自分|じぶん}の{県|けん}を{選|えら}ぶ' }, CHANGE = '{遊|あそ}び{方|かた}を{変|か}える', LEAVE = '{元|もと}の{画面|がめん}に{戻|もど}る', SET = 'ルール{設定|せってい}'; let page = [];
+const PAGE = { log: '{記録|きろく}', rule: 'ルール', odds: '勝率を調べる', mode: '{都道府県|とどうふけん}バトルロワイヤル', new: 'はじめから', pref: '{自分|じぶん}の{県|けん}を{選|えら}ぶ' }, CHANGE = '{遊|あそ}び{方|かた}を{変|か}える', LEAVE = '{元|もと}の{画面|がめん}に{戻|もど}る', SET = 'ルール{設定|せってい}'; let page = [];
 const FORM = [['{全国|ぜんこく}いっせい', '47{都道府県|とどうふけん}が、/いっせいに{戦|たたか}います。'], ['{地方別決戦|ちほうべつけっせん}', '{地方|ちほう}の{中|なか}で{勝者|しょうしゃ}を{決|き}めてから、/{勝者|しょうしゃ}どうしで{全国決戦|ぜんこくけっせん}をします。']];      // 対戦の進め方(遊ぶモード・自動で見るモードの両方に効く)
 function stow() {
   const m = $('menu'); if (m.contains($('sound'))) { $('more').before($('sound')); $('panel').append($('src')); }
@@ -499,7 +514,7 @@ $('more').onclick = () => moreMenu(); addEventListener('keydown', e => { if (e.k
 function menu(k, via = false) {
   const top = via === 'top'; if (top) via = false; document.body.classList.toggle('top', top);
   stow(); menuOpen = true; page = [k, via]; behind(true); const m = $('menu'), own = ['log', 'rule', 'odds'].includes(k), bar = own || via, title = k === 'mode' && via ? CHANGE : top ? SET : PAGE[k]; m.hidden = false; m.className = (k === 'new' ? 'mode' : k) + (bar ? ' card page' : ['more', 'again', 'final'].includes(k) ? ' card' : ''); m.setAttribute('aria-label', k === 'more' ? 'メニュー' : k === 'again' ? '最初からやり直す' : k === 'final' ? '全国決戦' : Z.plain(title));
-  const back = started && !bar ? `<button id="mback">${rb(LEAVE)}</button>` : '', d = P && started && !P.over ? null : kepts(), box = x => { m.innerHTML = `<div class="box">${bar ? `<div class="mbar">${via ? `<button id="pback">${k === 'pref' ? rb('{遊|あそ}び{方|かた}') : 'メニュー'}</button>` : ''}<h2>${rb(title)}</h2><button id="pclose">${rb(LEAVE)}</button></div>` : title ? `<h2>${rb(title)}</h2>` : ''}${bar && !own ? `<div class="mbody">${x}</div>` : x}</div>`; if (bar) { $('pclose').onclick = top ? () => { menu('mode'); $('mset0').focus(); } : exit; if (via) $('pback').onclick = () => k === 'pref' ? menu('mode', true) : moreMenu(k); } };
+  const back = started && !bar ? `<button id="mback">${rb(LEAVE)}</button>` : '', d = P && started && !P.over ? null : kepts(), box = x => { m.innerHTML = `<div class="box">${bar ? `<div class="mbar">${via ? `<button id="pback">${k === 'pref' ? rb('{遊|あそ}び{方|かた}') : 'メニュー'}</button>` : ''}<h2>${rb(title)}</h2><button id="pclose">${rb(LEAVE)}</button></div>` : title ? `<h2>${rb(title).replace('バトルロワイヤル', '<b>$&</b>')}</h2>` : ''}${bar && !own ? `<div class="mbody">${x}</div>` : x}</div>`; if (bar) { $('pclose').onclick = top ? () => { menu('mode'); $('mset0').focus(); } : exit; if (via) $('pback').onclick = () => k === 'pref' ? menu('mode', true) : moreMenu(k); } };
   if (own) { box(''); m.firstElementChild.append($(k)); $(k).hidden = false; $(k).scrollTop = 0; if (k === 'log') { if (logPref < 0) logPref = S.me; drawLog(); } if (k === 'rule') fitRule(); $(via ? 'pback' : 'pclose').focus({ preventScroll: true }); return; }
   const info = d ? ph(`${Z.pref(d.me)}${d.n ? `（${d.n}の{市区町村|しくちょうそん}）` : ''}　/${d.league ? '{地方別決戦|ちほうべつけっせん}　/' : ''}{残|のこ}り${d.alive}{都道府県|とどうふけん}`) : '', cont = `<button id="mcont" class="main"><b>つづきから</b><span>${info}</span></button>`;
   if (k === 'mode' && !via) {                 // 最初の画面。ボタンは3つだけ
