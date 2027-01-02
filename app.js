@@ -14,7 +14,7 @@ const RULES = [
   ['comeback', '{劣勢|れっせい}の{底力|そこぢから}', '{領土|りょうど}が/はじめの{半分|はんぶん}に/なると、/しばらくの{間|あいだ}だけ/{強|つよ}くなる。/1つの{県|けん}で/1{回|かい}まで。', '{底力|そこぢから}の{強|つよ}さ', [.3, .45, .6, .7, .8]],
   ['capital', '{県庁|けんちょう}を/{取|と}られたら/{脱落|だつらく}', '{県庁|けんちょう}のある/{市|し}や{区|く}を/{取|と}られると、/{残|のこ}りの{領土|りょうど}も/ぜんぶ/{相手|あいて}のものになる。'],
   ['revolt', '{反乱|はんらん}と{復活|ふっかつ}', '{取|と}られた/{土地|とち}が/{元|もと}の{県|けん}に/{戻|もど}ることがある。/{県|けん}の{復活|ふっかつ}は/1{回|かい}まで。/{残|のこ}り4つからは/{起|お}きない。', '{反乱|はんらん}の{回数|かいすう}', [.1, .2, .3, .4, .5]],
-  ['event', '{社会|しゃかい}のイベント', '{時間|じかん}がたつと/{起|お}きる。/{残|のこ}っている{県|けん}の/{上位|じょうい}5{県|けん}が、/しばらく{強|つよ}くなる。', '{強|つよ}くなる{大|おお}きさ', [.7, 1, 1.3, 1.6, 2]],
+  ['event', '{社会|しゃかい}のイベント', '{時間|じかん}がたつと/{起|お}きる。/{全国|ぜんこく}1〜5{位|い}の{県|けん}のうち、/{残|のこ}っている{県|けん}が/しばらく{強|つよ}くなる。', '{強|つよ}くなる{大|おお}きさ', [.7, 1, 1.3, 1.6, 2]],
 ];
 const R = (o = {}) => { const r = clone(DEFAULT_RULES); for (const k in o) Object.assign(r[k], o[k]); return r; };
 const PRESETS = [
@@ -193,14 +193,14 @@ const replay = (el, ms) => { el.classList.remove('on'); void el.offsetWidth; el.
 function cardOut(o) { const c = $('card'); c.classList.remove('good'); c.innerHTML = `<div class="r">${pre() ? `${rb(ZN[zoneOf(o.team)])} ${zoneRank(o)}位` : `${o.rank}位`} <em>脱落</em></div><div class="n" style="color:${css(color[o.team])}">${full(o.team)}</div><div class="b"><i class="c" style="background:${css(color[o.by])}"></i>${name(o.by)}が${o.why === 'capital' ? '県庁を攻略' : o.why === 'judge' ? '領土数で勝利' : '撃破'}</div>`; clearTimeout(cardT); cardT = replay(c, 2600); }
 function cardBack(t, why = Z.ruby('{反乱|はんらん}で{復活|ふっかつ}。しばらく{攻|せ}められにくい')) { const c = $('card'); c.classList.add('good'); c.innerHTML = `<div class="r"><em>復活</em></div><div class="n" style="color:${css(color[t])}">${name(t)}</div><div class="b"><span>${why}</span></div>`; clearTimeout(cardT); cardT = replay(c, 2600); }
 function bannerShow(t, v = '') { $('banner').innerHTML = `<div class="t">${t}</div>${v ? `<div class="v">${v}</div>` : ''}`; clearTimeout(banT); banT = replay($('banner'), 3400); }
-/* 社会にちなんだイベント: 始まりは題名・どんな県が強くなるか・上位5県の順位を大きく見せ、「OK」を押すまで対戦を止める(evWait)。そのあとは小さくして、終わるまで出しておく */
+/* 社会にちなんだイベント: 始まりは題名・どんな県が強くなるか・全国の1〜5位を大きく見せ、「OK」を押すまで対戦を止める(evWait)。そのあとは小さくして、終わるまで出しておく */
 const EVS = new Map(window.BattleEvents.map(e => [e.id, e])); let evKey = '', evWait = false;
 const holding = on => { evWait = on; $('panel').inert = on || menuOpen; document.body.classList.toggle('evwait', on); $('event').classList.toggle('new', on); };      // 止めている間は、後ろを暗くして押せなくし、押すところを「OK」だけにする
 const amount = (v, u, fine) => v === undefined ? '' : fine ? Math.round(v * 1e4).toLocaleString('ja-JP') + (u[0] === '億' ? '万' : '') + u.slice(1) : `${v >= 100 ? Math.round(v).toLocaleString('ja-JP') : +v.toPrecision(3)}${u}`;      // 上から3けた。fine は、万や億を使わない書き方(3.22万t → 32,200t)
 function eventPanel() {
   const E = sim.event, on = !!E && S.speed <= 10 && !fast && !waiting() && sim.winner < 0, k = on ? [E.id, E.end, myTeam(), ...E.tops.map(([t]) => sim.count[t] > 0)].join() : '', el = $('event');
-  if (k === evKey) return; evKey = k; dirty = true; el.hidden = !on; if (!on) return holding(false); const e = EVS.get(E.id), fine = /^[万億]/.test(e.u) && E.tops.some(x => x[3] < 1);      // 1万に届かない県があるときは、全部の県を小さい単位でそろえる(9,560t が 3.22万t より多く見えないように)
-  el.innerHTML = `<div class="t">${rb(e.t)}</div><p>${ph(e.d)}</p><ol>${E.tops.map(([t, r, n, v]) => `<li class="${t === myTeam() ? 'me' : ''}${sim.count[t] ? '' : ' gone'}"><span>${r}位</span><i class="c" style="background:${css(color[t])}"></i><b>${full(t)}</b><em>${amount(v, e.u, fine)}</em>${n === r ? '' : `<small>${rb(`{全国|ぜんこく}${n}{位|い}`)}</small>`}</li>`).join('')}</ol><button id="evok" class="main">OK</button><div class="tm"><u></u></div>`; $('evok').onclick = () => { holding(false); keep(); $('play').focus({ preventScroll: true }); };      // 1位の県が脱落したあとも正しく覚えられるように、全国の順位がちがうときは書きそえる
+  if (k === evKey) return; evKey = k; dirty = true; el.hidden = !on; if (!on) return holding(false); const e = EVS.get(E.id), fine = /^[万億]/.test(e.u) && E.tops.some(x => x[2] < 1);      // 1万に届かない県があるときは、全部の県を小さい単位でそろえる(9,560t が 3.22万t より多く見えないように)
+  el.innerHTML = `<div class="t">${rb(e.t)}</div><p>${ph(e.d)}</p><ol>${E.tops.map(([t, r, v]) => `<li class="${t === myTeam() ? 'me' : ''}${sim.count[t] ? '' : ' gone'}"><span>${r}位</span><i class="c" style="background:${css(color[t])}"></i><b>${full(t)}</b><em>${amount(v, e.u, fine)}</em>${sim.count[t] ? '' : `<small>${rb('{脱落|だつらく}')}</small>`}</li>`).join('')}</ol><button id="evok" class="main">OK</button><div class="tm"><u></u></div>`; $('evok').onclick = () => { holding(false); keep(); $('play').focus({ preventScroll: true }); };      // 順位は全国の順位のまま。脱落した県は暗くして残す
 }
 function eventShow() {
   evKey = ''; eventPanel(); if (!evKey) return; clearTimeout(banT); $('banner').classList.remove('on'); holding(true); keep(); play('chime'); $('evok').focus({ preventScroll: true });

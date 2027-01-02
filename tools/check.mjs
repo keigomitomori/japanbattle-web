@@ -42,18 +42,19 @@ else {
       while (S.winner < 0) { const ev = S.step(); if (S.battles > 12000 && !ev.stage) { n++; if (!ev.changes.length) late++; } } }
     const r = held / (held + lost); if (r < .54 || r > .64 || !n || late) throw new Error(`地元の守りがおかしい(${unit} ${league}): はね返した割合${r.toFixed(2)}、守りのあとに動かなかった戦い${late}/${n}`); }
   console.log('地元の守り 3通り OK');
-  // イベント: 値がクイズの統計と同じか。強くなるのは、そのとき残っている県の中の上位5県までで、順位どおりの強さか。終わったら元に戻るか
+  // イベント: 値がクイズの統計と同じか。順位はいつも全国の1〜5位で、脱落した県がいてもくり上がらないか。順位どおりの強さか。終わったら元に戻るか
   const plain = s => s.replace(/\{([^|}]*)\|[^}]*\}/g, '$1'), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), ids = new Set();
   for (const e of EV) { if (ids.has(e.id)) throw new Error('イベントの id が重なっている ' + e.id); ids.add(e.id); const q = e.item && QUIZ.prod.find(x => plain(x.name) === e.item), ps = e.v ? e.v.map((v, i) => [v, i]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]).map(x => x[1]) : e.top.map(x => x[0]);
-    if (e.item && !(q && same([...q.top], ps.slice(0, q.top.length))) || e.v && (e.v.length !== 47 || !e.v.every(Number.isFinite)) || new Set(ps).size !== ps.length || ps.some(p => !MAP.prefs[p]) || e.top && e.top.some((x, i) => !(x[1] > 0) || i && x[1] > e.top[i - 1][1]) || e.vague && (e.v || e.vague.some(p => !MAP.prefs[p] || ps.includes(p)))) throw new Error('イベントのデータがおかしい ' + e.id); }
+    if (e.item && !(q && same([...q.top], ps.slice(0, q.top.length))) || e.v && (e.v.length !== 47 || !e.v.every(Number.isFinite)) || new Set(ps).size !== ps.length || ps.some(p => !MAP.prefs[p]) || e.top && e.top.some((x, i) => !(x[1] > 0) || i && x[1] > e.top[i - 1][1])) throw new Error('イベントのデータがおかしい ' + e.id); }
   if (!same(EV.find(e => e.id === 'wide').v, QUIZ.area) || !same(EV.find(e => e.id === 'many').v, QUIZ.pop)) throw new Error('面積か人口が quiz-stat.js とちがう');
-  let held5 = 0, all = 0; for (const [unit, league] of [['pref', false], ['pref', true], ['region', false]]) for (let s = 1; s <= 12; s++) { const S = new Sim(MAP, { seed: s * 31, unit, league }); let since = 0;
-    while (S.winner < 0) { const ev = S.step(); if (ev.event === 'start') { const e = EV.find(x => x.id === S.event.id), T = S.event.tops, val = new Map(); all++; if (T.length === 5) held5++; since = S.battles;
-        if (unit === 'pref') { (e.v || e.top).forEach((x, i) => e.v ? x > 0 && val.set(i, e.low ? -x : x) : val.set(x[0] ?? x, x[1] ?? 99 - i)); const inn = T.map(t => t[0]), min = Math.min(...inn.map(t => val.get(t))); for (const [p, v] of val) if (S.count[p] && !inn.includes(p) && !ev.changes.length && v > min) throw new Error(`上位の県がもれている ${e.id} ${MAP.prefs[p]}`); for (const t of T) if (t[1] !== 1 + inn.filter(p => val.get(p) > val.get(t[0])).length || t[2] !== 1 + [...val.values()].filter(v => v > val.get(t[0])).length) throw new Error('順位がちがう ' + e.id); }
-        if (e.vague && !ev.changes.length && e.vague.some(p => S.count[p] > 0) && e.top.filter(x => S.count[x[0]] > 0).length < Math.min(5, S.alive)) throw new Error('順位のあいまいな県が残っているのに起きた ' + e.id);
-        if (!T.length || T.length > 5 || S.used.length !== new Set(S.used).size) throw new Error('イベントの選び方がおかしい'); if ([...S.lift].some((v, t) => v !== (T.some(x => x[0] === t) ? EVENT.power[T.find(x => x[0] === t)[1] - 1] : 0))) throw new Error('強さが順位どおりでない'); }
-      if (ev.event === 'end') { if (S.battles - since !== EVENT.last || S.lift.some(v => v)) throw new Error('イベントが終わっていない'); } } }
-  console.log(`イベント ${EV.length}種類 ${all}回 OK(5県そろったのは${Math.round(held5 / all * 100)}%)`);
+  const rank = (L, low) => L.filter(x => x[1] > 0).map(x => [x[0], 1 + L.filter(y => y[1] > 0 && (low ? y[1] < x[1] : y[1] > x[1])).length, x[1]]).filter(x => x[1] <= 5).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+  let gone = 0, rows = 0, all = 0, early = 0; for (const [unit, league] of [['pref', false], ['pref', true], ['region', false]]) for (let s = 1; s <= 40; s++) { const S = new Sim(MAP, { seed: s * 31, unit, league }); let since = 0, tops = [];
+    while (S.winner < 0) { const was = [...S.count], b0 = S.battles, ev = S.step(); if (ev.event === 'start') { const e = EV.find(x => x.id === S.event.id), T = S.event.tops; all++; rows += T.length; gone += T.filter(t => !was[t[0]]).length; since = S.battles; tops = T;
+        if (unit === 'pref' && !same(T, rank(e.v ? e.v.map((v, i) => [i, v]) : e.top, e.low))) throw new Error('全国の順位とちがう ' + e.id);
+        if (!T.some(t => was[t[0]]) || S.used.length !== new Set(S.used).size) throw new Error('イベントの選び方がおかしい'); if ([...S.lift].some((v, t) => v !== (T.some(x => x[0] === t) ? EVENT.power[T.find(x => x[0] === t)[1] - 1] : 0))) throw new Error('強さが順位どおりでない'); }
+      if (ev.event === 'end') { if (S.battles - since !== EVENT.last && tops.some(t => was[t[0]]) || S.lift.some(v => v)) throw new Error('イベントの終わり方がおかしい'); if (S.battles - since !== EVENT.last) early++; }
+      else if (S.event && S.battles > b0 && !tops.some(t => was[t[0]])) throw new Error('1〜5位が全部脱落したのに続いている'); } }
+  console.log(`イベント ${EV.length}種類 ${all}回 OK(順位の中で脱落していた県は${Math.round(gone / rows * 100)}%、全部脱落して途中で終わったのは${early}回)`);
   // 途中保存: どこで保存しても、保存しなかったときと同じ展開で終わる。こわれた記録は受けつけない
   const full = JSON.parse(JSON.stringify(DEFAULT_RULES)); for (const k in full) full[k].on = true; let saves = 0;
   for (const league of [false, true]) for (const rules of [DEFAULT_RULES, full]) for (const at of [0, 1, 137, 5000, 12000, 18000]) for (const seed of [5, 7919]) {
@@ -62,7 +63,7 @@ else {
     if (S.winner !== R.winner || S.battles !== R.battles || JSON.stringify(S.out) !== JSON.stringify(R.out) || S.owner.join() !== R.owner.join()) throw new Error('続きの展開がちがう');
     const old = { ...d }; delete old.ev; if (!new Sim(MAP, { seed: 9, rules, league }).load(old)) throw new Error('イベントができる前の記録を読めない');
     if (new Sim(MAP, { seed: 9, rules, league: !league }).load(d)) throw new Error('ちがう進め方の記録を読んだ');
-    const E = new Sim(MAP, { seed: 9, rules, league }); for (const bad of [null, {}, { ...d, owner: d.owner.slice(1) }, { ...d, owner: d.owner.map(() => 99) }, { ...d, morale: [NaN] }, { ...d, out: [{ team: 3, by: 0, rank: 9 }] }, { ...d, winner: 60 }, { ...d, ev: { ...d.ev, used: 3 } }, { ...d, ev: { ...d.ev, now: { id: 'x', end: 9, tops: [[0, 1, 1]] } } }, { ...d, ev: { ...d.ev, now: { id: 'rice', end: 9, tops: [[0, 9, 1]] } } }]) if (E.load(bad) || E.battles) throw new Error('こわれた記録を読んだ');
+    const E = new Sim(MAP, { seed: 9, rules, league }); for (const bad of [null, {}, { ...d, owner: d.owner.slice(1) }, { ...d, owner: d.owner.map(() => 99) }, { ...d, morale: [NaN] }, { ...d, out: [{ team: 3, by: 0, rank: 9 }] }, { ...d, winner: 60 }, { ...d, ev: { ...d.ev, used: 3 } }, { ...d, ev: { ...d.ev, now: { id: 'x', end: 9, tops: [[0, 1, 1]] } } }, { ...d, ev: { ...d.ev, now: { id: 'rice', end: -1 } } }]) if (E.load(bad) || E.battles) throw new Error('こわれた記録を読んだ');
   }
   console.log(`途中保存 ${saves}通り 一致`);
   const N = 8; for (let k = 0; k < N; k++) new Worker(new URL(import.meta.url), { workerData: CASES.map((_, i) => i).filter(i => i % N === k) }).on('error', e => { console.error(e); process.exitCode = 1; });
